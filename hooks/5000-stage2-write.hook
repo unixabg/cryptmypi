@@ -128,6 +128,27 @@ case "${_BOARD_BOOTLOADER}" in
             exit 1
         }
         ;;
+    chromeos)
+        # vtbuild of velvet-tools packs the kernel, the initramfs and the kernel
+        # command line. It does not always fail with an error code, so remove
+        # the old file and check the new one.
+        _KERNEL=$(ls "${_TARGET}/boot" | sed -n 's/^Image-//p' | sort -V | tail -n 1)
+        _KPART="${_TARGET}/boot/vmlinux.kpart-initrd-${_KERNEL}"
+        rm -f "${_KPART}"
+        chroot_execute env NO_FLASH=yes CUSTOM_ROOT_PARAMETER="root=UUID=${_ROOTUUID}" vtbuild "${_KERNEL}"
+        grep -aq "root=UUID=${_ROOTUUID}" "${_KPART}" || {
+            echo_error "ERROR: vtbuild did not create a kernel image for the new filesystem id. Exiting ..."
+            exit 1
+        }
+        _KERNELDEV=$(image_partdev "${_DISK}" "${_BOARD_KERNELPART}")
+        if [ "$(stat -c %s "${_KPART}")" -gt "$(blockdev --getsize64 "${_KERNELDEV}")" ]; then
+            echo_error "ERROR: The kernel image does not fit in partition ${_BOARD_KERNELPART}. Exiting ..."
+            exit 1
+        fi
+        dd if="${_KPART}" of="${_KERNELDEV}" bs=1M conv=fsync status=none
+        # Nothing from before should be left to boot
+        dd if=/dev/zero of="$(image_partdev "${_DISK}" "${_BOARD_KERNELPART_TEST}")" bs=1M count=1 conv=fsync status=none
+        ;;
     *)
         echo_error "ERROR: Unknown _BOARD_BOOTLOADER '${_BOARD_BOOTLOADER}'. Exiting ..."
         exit 1

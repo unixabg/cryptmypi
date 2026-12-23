@@ -76,7 +76,7 @@ not implemented yet.
 
 A small file for each kind of base image, so that hooks do not have to guess:
 
-| | x86 Chromebook | Raspberry Pi 4 (untested) | kukui Chromebook (planned) |
+| | x86 Chromebook | Raspberry Pi 4 (untested) | kukui Chromebook (untested) |
 |---|---|---|---|
 | Architecture | x86_64 | aarch64 | aarch64 |
 | Boot partition | 2, ext4 | 1, fat | 3, ext4 |
@@ -98,8 +98,10 @@ imagebuilder. They could later be added to the published manifest.
    have the same labels.
 5. Rebuild the initramfs and update the boot loader configuration.
 
-ARM Chromebooks also need their kernel partition repacked after step 5, so
-they come later.
+ARM Chromebooks also need their kernel partition repacked after step 5. The
+board chromebook_kukui does this with `vtbuild` of velvet-tools, which is part of
+the image. `vtbuild` looks for a label on root first and uses it for every later
+kernel, so the filesystems have no labels.
 
 ## Rules
 
@@ -135,7 +137,8 @@ they come later.
 2. Kiosk recipe.
 3. Encrypted laptop recipe, passphrase at the keyboard.
 4. Dropbear unlock on the local network, then phone home, over ethernet.
-5. ARM Chromebooks, starting with kukui.
+5. ARM Chromebooks, starting with kukui. The basic recipe is there and has to be
+   tested.
 6. Wifi before unlock.
 7. Raspberry Pi with everything 4.x can do. Until then 5.x is not merged into
    `master`.
