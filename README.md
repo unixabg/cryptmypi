@@ -35,7 +35,7 @@ sudo apt install fdisk parted rsync xz-utils wget btrfs-progs dosfstools e2fspro
    cp -r examples/chromebook_x86_uefi-basic personal/basic
    ```
 
-2. Set `_IMAGEURL`, `_IMAGESHA` and `_HOSTNAME` in
+2. Set `_IMAGEURL`, `_IMAGESHA`, `_HOSTNAME`, `_USERNAME` and `_USERPASSWD` in
    `personal/basic/cryptmypi.conf`.
 
 3. Find the name of the target disk with `lsblk` and write to it.
@@ -61,8 +61,23 @@ choose the passphrase when the disk is written, and type it at every start.
   encrypted.
 - An encrypted system can only be written to a disk, not to an image file. All
   copies of the file would have the same encryption key.
-- To change the passphrase later: `sudo cryptsetup luksChangeKey /dev/<root
-  partition>`
+- To change the passphrase later: `cryptmypi-passphrase`
+
+## Giving a machine to somebody
+
+Make a copy of the recipe for each person, with their own user name and
+password. After the disk is written there is a `handover.txt` next to
+`cryptmypi.conf`: one page with the name, the password, and how to change the
+passwords and turn ssh on or off. The disk passphrase is a line to fill in by
+hand, because it is not stored.
+
+```
+sudo lp personal/smith/handover.txt
+sudo rm personal/smith/handover.txt
+```
+
+The password is also in `cryptmypi.conf` and in `build/`. Delete the copy of the
+recipe once you do not need it anymore.
 
 ## How it works
 
@@ -70,8 +85,8 @@ choose the passphrase when the disk is written, and type it at every start.
   it boots.
 - `examples/` has the recipes. A recipe names a board and an image, and lists
   the hooks to run in the unpacked image.
-- `hooks/NNNN-recipe-<name>.hook` are the hooks for recipes: `hostname` and
-  `encrypt`. They run in the order of their numbers.
+- `hooks/NNNN-recipe-<name>.hook` are the hooks for recipes: `hostname`, `user`,
+  `ssh` and `encrypt`. They run in the order of their numbers.
 - `hooks/to-port/` has the hooks of 4.x which are still to be moved to 5.x.
 
 The plan is in [docs/design-5.x.md](docs/design-5.x.md).

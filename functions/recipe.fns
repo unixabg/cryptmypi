@@ -1,0 +1,92 @@
+# Helpers for the recipe hooks
+
+
+# True if the recipe uses a hook: recipe_uses <name>
+recipe_uses(){
+    if function_exists "recipe_hooks"; then
+        declare -f recipe_hooks | grep -qE "recipe-$1([^a-z0-9-]|$)"
+    else
+        [[ " $(echo ${_RECIPE}) " == *" $1 "* ]]
+    fi
+}
+
+
+recipe_setting_error(){
+    echo_error "ERROR: $1"
+    echo_error "Change it in cryptmypi.conf. Exiting ..."
+    exit 1
+}
+
+
+recipe_check_user(){
+    [[ "${_USERNAME}" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] \
+        || recipe_setting_error "_USERNAME needs small letters, digits, - and _ only, and a letter first."
+    [ -n "${_USERPASSWD}" ] \
+        || recipe_setting_error "_USERPASSWD is empty, but the recipe uses the hook 'user'."
+    [ "${#_USERPASSWD}" -ge 8 ] && [ "${_USERPASSWD}" != "changeme" ] \
+        || recipe_setting_error "_USERPASSWD needs at least 8 characters, and not 'changeme'."
+    [[ "${_USERPASSWD}" != *[!\ -~]* ]] \
+        || recipe_setting_error "_USERPASSWD can only have letters without accents, digits, spaces and common symbols."
+}
+
+
+# Also sets _SSH_KEYLINE to the public key
+recipe_check_ssh(){
+    local _FILE="${_SSH_PUBKEY}"
+    _SSH_KEYLINE=""
+    case "${_SSH}" in
+        password|keys|off) ;;
+        *) recipe_setting_error "_SSH is \"${_SSH}\", but it has to be password, keys or off." ;;
+    esac
+    if [ -n "${_SSH_PUBKEY}" ]; then
+        # With sudo ~ would be the home directory of root
+        [[ "${_FILE}" != "~/"* ]] || _FILE="${_USER_HOME}/${_FILE:2}"
+        if [ -f "${_FILE}" ]; then
+            _SSH_KEYLINE=$(cat "${_FILE}")
+        else
+            _SSH_KEYLINE="${_SSH_PUBKEY}"
+        fi
+        [[ "${_SSH_KEYLINE}" =~ ^(ssh-ed25519|ssh-rsa|ecdsa-sha2-[a-z0-9-]+|sk-[a-z0-9@.-]+)\ [A-Za-z0-9+/=]+ ]] \
+            || recipe_setting_error "_SSH_PUBKEY is not a public key and not the name of a file with one (.pub)."
+    fi
+    [ "${_SSH}" != "keys" ] || [ -n "${_SSH_KEYLINE}" ] \
+        || recipe_setting_error "_SSH is \"keys\", but _SSH_PUBKEY is empty. Nobody could connect."
+}
+
+
+# Name of the user which came with the image, or what it was renamed to
+recipe_user(){
+    awk -F: '$3 == 1000 { print $1 }' "${CHROOTDIR}/etc/passwd"
+}
+
+
+# The hooks collect what the owner of the machine has to know. It is kept with
+# the build, so that it is right also if cryptmypi.conf is changed later.
+
+# A line in the table at the top: handover_fact <name> <value>
+handover_fact(){
+    ( umask 077; printf '  %-18s%s\n' "$1:" "$2" >> "${_BUILDDIR}/handover.facts" )
+}
+
+
+# A section, with the text from stdin: handover_section <title>
+handover_section(){
+    ( umask 077; { echo ""; echo "$1"; sed 's/^\(.\)/  \1/'; } >> "${_BUILDDIR}/handover.sections" )
+}
+
+
+# Writes handover.txt: 80 columns and only ASCII, any printer can print it
+handover_write(){
+    [ -f "${_BUILDDIR}/handover.facts" ] || return 0
+    rm -f "${_CONFDIR}/handover.txt"
+    ( umask 077; {
+        printf '%-60s%s\n\n' "YOUR COMPUTER" "$(date +%Y-%m-%d)"
+        printf '  %-18s%s\n' "Computer name:" "$(cat "${_BUILDDIR}/root/etc/hostname")"
+        cat "${_BUILDDIR}/handover.facts"
+        [ ! -f "${_BUILDDIR}/handover.sections" ] || cat "${_BUILDDIR}/handover.sections"
+        echo ""
+        echo "Please change your passwords, then destroy this page."
+    } > "${_CONFDIR}/handover.txt" )
+    echo_info "The page for the owner is ${_CONFDIR}/handover.txt"
+    echo_warn "It has the password in it. Print it, for example with sudo lp, then delete it."
+}

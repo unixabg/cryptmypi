@@ -72,7 +72,7 @@ image_ask_passphrase(){
     local _AGAIN
     echo ""
     echo_info "Choose the passphrase for the encrypted disk. It is asked at every start."
-    echo_info "Without it nobody can read the data again, also not you."
+    echo_info "Without it nobody can read the data again, including you."
     while true; do
         read -rs -p "Passphrase: " _PASSPHRASE; echo ""
         if [ "${#_PASSPHRASE}" -lt 8 ]; then

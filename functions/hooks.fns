@@ -66,6 +66,8 @@ recipe_show(){
     else
         echo_warn "The recipe is empty, only the image will be written."
     fi
+    if recipe_uses "user"; then recipe_check_user; fi
+    if recipe_uses "ssh"; then recipe_check_ssh; fi
 }
 
 

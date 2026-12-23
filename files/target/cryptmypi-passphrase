@@ -1,0 +1,19 @@
+#!/bin/sh
+# Changes the passphrase of the encrypted disk. Installed by recipe-encrypt.
+set -e
+
+[ "$(id -u)" = "0" ] || exec sudo "$0"
+
+_UUID=$(sed -n 's/^luks-[^ ]* UUID=\([^ ]*\) .*/\1/p' /etc/crypttab | head -n 1)
+if [ -z "${_UUID}" ]; then
+    echo "There is no encrypted disk in /etc/crypttab."
+    exit 1
+fi
+
+echo "This changes the passphrase you type when the computer starts."
+echo "Use only letters without accents, digits, spaces and common symbols."
+echo "If you forget the new one, your files cannot be recovered."
+echo ""
+cryptsetup luksChangeKey --pbkdf-memory 524288 "/dev/disk/by-uuid/${_UUID}"
+echo ""
+echo "Done. Use the new passphrase from the next start on."

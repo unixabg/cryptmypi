@@ -22,3 +22,6 @@ personal/
 
 # Images written with --device <name>.img
 *.img
+
+# Page for the owner of the machine, with the password in it
+handover.txt

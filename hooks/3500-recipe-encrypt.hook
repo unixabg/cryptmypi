@@ -20,5 +20,16 @@ if [ ! -e "${CHROOTDIR}/usr/share/initramfs-tools/hooks/cryptroot" ]; then
 fi
 
 
+install -D -m 755 "${_BASEDIR}/files/target/cryptmypi-passphrase" "${CHROOTDIR}/usr/local/bin/cryptmypi-passphrase"
+
+
+handover_fact "Disk passphrase" "______________________________"
+handover_section "CHANGE YOUR DISK PASSPHRASE" <<EOF
+You need it every time the computer starts.
+Open a terminal and type:     cryptmypi-passphrase
+If you forget it, your files cannot be recovered. Nobody can help.
+EOF
+
+
 touch "${_BUILDDIR}/encrypt"
 echo_debug "The root partition will be encrypted. The passphrase is asked when writing."

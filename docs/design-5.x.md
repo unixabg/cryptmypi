@@ -125,8 +125,11 @@ before `5000-stage2-write`.
   internal drive and a USB stick, could boot with parts of the wrong one.
 - **Encryption is created on the target device.** An encrypted image that is
   copied to many machines would give all of them the same master key.
-- **No secrets in recipes or published images.** Passphrases are asked for.
-  Ssh host keys, hostname and user password are made for each machine.
+- **No secrets in the examples or in published images.** The user password is in
+  the private copy of the recipe, and the build stops if there is none. The disk
+  passphrase is asked for. Ssh host keys are made at the first start.
+- **Everything else is decided in the recipe, not asked.** Machines are set up for
+  their owner, who gets a page which explains how to change things.
 - **Hooks say what they need and what they conflict with.** For example, a
   kiosk that must restart unattended conflicts with a passphrase at boot.
 - **Hooks do not touch boot files directly.** They ask for a kernel option or
@@ -149,8 +152,8 @@ before `5000-stage2-write`.
 
 1. Done: x86 Chromebook, trixie, a recipe that only sets the hostname.
 2. Kiosk recipe.
-3. Encrypted laptop recipe, passphrase at the keyboard: works in QEMU, has to be
-   tested on Chromebooks.
+3. Encrypted laptop recipe, passphrase at the keyboard: tested on an HP
+   Chromebook 11MK G9 EE (kukui), x86 only in QEMU so far.
 4. Dropbear unlock on the local network, then phone home, over ethernet.
 5. ARM Chromebooks: kukui is done, others can follow with their own board file.
 6. Wifi before unlock.

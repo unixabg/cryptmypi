@@ -200,4 +200,5 @@ sync
 if [ "${_DISK}" != "${_BLKDEV}" ]; then
     image_detach "${_DISK}"
 fi
+handover_write
 echo_info "Done: ${_BLKDEV} is ready to boot."

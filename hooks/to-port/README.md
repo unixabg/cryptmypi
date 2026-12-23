@@ -12,7 +12,7 @@ To port a hook:
 2. Replace what only works on a Raspberry Pi, such as `cmdline.txt`,
    `config.txt`, `/dev/mmcblk0p2` and the Broadcom wifi firmware.
 3. Follow the rules in [docs/design-5.x.md](../../docs/design-5.x.md), for
-   example no shared keys or passwords.
+   example no shared keys or default passwords.
 4. Test it, and use it in a recipe in `examples/`.
 
 `ssh.fns`, `files.fns` and `usb-unlock.pseudocode` are helpers and notes for
