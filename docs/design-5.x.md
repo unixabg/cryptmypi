@@ -1,0 +1,110 @@
+# cryptmypi 5.x design
+
+Status: draft, nothing here is implemented yet.
+
+## Goal
+
+Take a prebuilt image, change it with a recipe, and write it to a device.
+The base image makes the hardware work, the recipe decides what the machine
+is for:
+
+| Base image | Recipe | Result |
+|---|---|---|
+| velvet-os `chromebook_x86_uefi` | kiosk | boots to one web page |
+| velvet-os `chromebook_x86_uefi` | encrypted laptop | asks for a passphrase at boot |
+| Raspberry Pi OS | encrypted + dropbear | can be unlocked over ssh, as in 4.x |
+
+4.x already works this way for Raspberry Pi images. 5.x keeps the profile
+directory and the hooks, and removes the assumption that the target is a Pi.
+
+## Projects
+
+- [velvet-os/imagebuilder](https://github.com/velvet-os/imagebuilder) builds
+  the images and supports the hardware.
+- [chromebook-image-builder](https://github.com/unixabg/chromebook-image-builder)
+  runs it in GitHub Actions and publishes images, checksums and manifests.
+- cryptmypi downloads an image and applies a recipe.
+
+cryptmypi uses the images unchanged and does not fork the imagebuilder.
+
+## Stages
+
+1. **Fetch**: download the image, join it if it comes in parts, check its
+   sha256.
+2. **Unpack**: copy the root and boot files to the build directory.
+3. **Recipe**: run the hooks in a chroot, starting with system updates.
+4. **Write**: write to a device, or to a new image if it is not encrypted.
+5. **First boot**: create what must be unique on each machine.
+
+Stages 1 to 3 are stage 1 of 4.x, stage 4 is stage 2 of 4.x. Stage 5 is new.
+
+## Board description
+
+A small file for each kind of base image, so that hooks do not have to guess:
+
+| | x86 Chromebook | Raspberry Pi 4 (velvet-os) | kukui Chromebook |
+|---|---|---|---|
+| Architecture | x86_64 | aarch64 | aarch64 |
+| Boot partition | 2, ext4 | 1, fat | 3, ext4 |
+| Root partition | 3, btrfs | 2, btrfs | 4, btrfs |
+| Boots with | grub (uefi) | u-boot, extlinux.conf | chromeos kernel partition |
+
+Raspberry Pi OS gets its own description (config.txt, cmdline.txt). The
+values for velvet-os images come from `partition-mapping.txt` in the
+imagebuilder. They could later be added to the published manifest.
+
+## Writing an encrypted device
+
+1. Copy the partition table and all partitions except root as they are. This
+   keeps the boot loader and the filesystem ids it looks for.
+2. Grow the root partition to the size of the device.
+3. Create LUKS on it, make a new filesystem inside and copy the root files.
+4. Update crypttab, fstab, and the kernel command line. Refer to the encrypted
+   partition by UUID, not by label: a USB stick and the internal drive can
+   have the same labels.
+5. Rebuild the initramfs and update the boot loader configuration.
+
+ARM Chromebooks also need their kernel partition repacked after step 5, so
+they come later.
+
+## Rules
+
+- **Encryption is created on the target device.** An encrypted image that is
+  copied to many machines would give all of them the same master key.
+- **No secrets in recipes or published images.** Passphrases are asked for.
+  Ssh host keys, hostname and user password are made for each machine.
+- **Hooks say what they need and what they conflict with.** For example, a
+  kiosk that must restart unattended conflicts with a passphrase at boot.
+- **Hooks do not touch boot files directly.** They ask for a kernel option or
+  an initramfs module, and the board code writes it in the right place.
+- **Phone home checks the server's host key.** 4.x skips this check.
+
+## Limits
+
+- `/boot` is not encrypted. This protects a lost or stolen device, not one
+  that was changed by someone and given back.
+- Keys and wifi passwords used before unlocking are readable on `/boot`.
+  Every machine needs its own phone home key, limited to its tunnel, that can
+  be revoked.
+- A stolen machine can still phone home. Do not unlock a machine before
+  knowing where it is.
+- Recipes start from a full desktop image, so small systems are larger than
+  needed.
+
+## Milestones
+
+1. x86 Chromebook, trixie: a recipe that only sets the hostname, written to a
+   USB stick and booted.
+2. Kiosk recipe.
+3. Encrypted laptop recipe, passphrase at the keyboard.
+4. Dropbear unlock on the local network, then phone home, over ethernet.
+5. Raspberry Pi OS on the new code, to replace 4.x.
+6. Wifi before unlock, ARM Chromebooks, Raspberry Pi 5.
+
+## Open questions
+
+- Is a recipe still a directory with a `cryptmypi.conf`, so that 4.x profiles
+  need few changes?
+- Should images be signed? A sha256 only shows that the download is intact.
+- Is a USB installer needed, for encrypting many machines without a second
+  computer?
