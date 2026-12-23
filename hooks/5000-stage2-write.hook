@@ -33,6 +33,10 @@ if [ -b "${_BLKDEV}" ]; then
         echo_error "ERROR: ${_DISK} is smaller than the image. Exiting ..."
         exit 1
     fi
+elif [[ "${_BLKDEV}" == *.img && -f "${_BUILDDIR}/encrypt" ]]; then
+    echo_error "ERROR: An encrypted system can only be written to a disk. All copies of an image"
+    echo_error "file would have the same encryption key. Exiting ..."
+    exit 1
 elif [[ "${_BLKDEV}" == *.img ]]; then
     echo_debug "Creating the image file ${_BLKDEV} ..."
     rm -f "${_BLKDEV}"
@@ -46,6 +50,11 @@ fi
 _ROOTDEV=$(image_partdev "${_DISK}" "${_BOARD_ROOTPART}")
 _BOOTDEV=$(image_partdev "${_DISK}" "${_BOARD_BOOTPART}")
 [ -z "${_BOARD_EFIPART}" ] || _EFIDEV=$(image_partdev "${_DISK}" "${_BOARD_EFIPART}")
+
+
+if [ -f "${_BUILDDIR}/encrypt" ]; then
+    image_ask_passphrase
+fi
 
 
 # Partitions: same table with new ids, root is made as large as possible -----
@@ -62,6 +71,11 @@ image_settle "${_DISK}"
 echo_debug "Creating the filesystems ..."
 [ -z "${_BOARD_EFIPART}" ] || image_mkfs vfat "${_EFIDEV}"
 image_mkfs "${_BOARD_BOOTFS}" "${_BOOTDEV}"
+if [ -f "${_BUILDDIR}/encrypt" ]; then
+    echo_debug "Encrypting the root partition ..."
+    image_luks_create "${_ROOTDEV}"
+    _ROOTDEV="/dev/mapper/${_LUKSNAME}"
+fi
 image_mkfs "${_BOARD_ROOTFS}" "${_ROOTDEV}"
 # grub only uses a filesystem id once udev knows it
 image_settle "${_DISK}"
@@ -106,8 +120,27 @@ image_fstab_uuid "${_TARGET}/etc/fstab" / "${_ROOTUUID}"
 image_fstab_uuid "${_TARGET}/etc/fstab" /boot "${_BOOTUUID}"
 [ -z "${_BOARD_EFIPART}" ] || image_fstab_uuid "${_TARGET}/etc/fstab" /boot/efi "${_EFIUUID}"
 
-echo_debug "Installing the boot loader ..."
 image_chroot_mount "${_TARGET}"
+
+if [ -f "${_BUILDDIR}/encrypt" ]; then
+    echo_debug "Updating the initramfs, so that it asks for the passphrase ..."
+    # discard: lets the disk know about free space, which can also be seen from
+    # outside. Good for the speed and life of flash memory.
+    echo "${_LUKSNAME} UUID=${_LUKSUUID} none luks,discard,initramfs" >> "${_TARGET}/etc/crypttab"
+    for _KERNEL in $(ls "${_TARGET}/boot" | sed -n 's/^initrd.img-//p' | grep -v '[.]old$'); do
+        rm "${_TARGET}/boot/initrd.img-${_KERNEL}"
+        # velvet-tools: do not build and flash the kernel image yet
+        [ "${_BOARD_BOOTLOADER}" != "chromeos" ] || touch "${_TARGET}/boot/norebuild"
+        chroot_execute update-initramfs -c -k "${_KERNEL}"
+        rm -f "${_TARGET}/boot/norebuild" "${_TARGET}/boot/to-update"
+        chroot_execute lsinitramfs "/boot/initrd.img-${_KERNEL}" | grep "sbin/cryptsetup$" > /dev/null || {
+            echo_error "ERROR: The initramfs of ${_KERNEL} cannot open the encrypted disk. Exiting ..."
+            exit 1
+        }
+    done
+fi
+
+echo_debug "Installing the boot loader ..."
 case "${_BOARD_BOOTLOADER}" in
     grub-efi)
         # --no-nvram: do not change the boot entries of the machine this runs on
@@ -162,6 +195,7 @@ echo_debug "Writing everything to the disk ..."
 image_umount "${_TARGET}/boot"
 image_umount "${_TARGET}"
 rmdir "${_TARGET}"
+[ -z "${_LUKSNAME}" ] || image_luks_close
 sync
 if [ "${_DISK}" != "${_BLKDEV}" ]; then
     image_detach "${_DISK}"

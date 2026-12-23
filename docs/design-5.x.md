@@ -136,7 +136,8 @@ kernel, so the filesystems have no labels.
 
 1. Done: x86 Chromebook, trixie, a recipe that only sets the hostname.
 2. Kiosk recipe.
-3. Encrypted laptop recipe, passphrase at the keyboard.
+3. Encrypted laptop recipe, passphrase at the keyboard: works in QEMU, has to be
+   tested on Chromebooks.
 4. Dropbear unlock on the local network, then phone home, over ethernet.
 5. ARM Chromebooks: kukui is done, others can follow with their own board file.
 6. Wifi before unlock.

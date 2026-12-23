@@ -310,6 +310,7 @@ Cryptmypi will overwrite ${_BLKDEV} with:
     - image:    ${_IMAGENAME}
     - board:    ${_BOARD}
     - hostname: ${_HOSTNAME}
+    - encrypted: $([ -f "${_BUILDDIR}/encrypt" ] && echo yes || echo no)
 
 EOF
 

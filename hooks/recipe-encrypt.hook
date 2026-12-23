@@ -1,0 +1,24 @@
+#!/bin/bash
+set -e
+
+
+# Encrypts the root partition. The encryption itself is created by the write
+# stage on the target disk, so that every machine gets its own key.
+
+
+command -v cryptsetup > /dev/null || {
+    echo_error "ERROR: 'cryptsetup' was not found. On Debian based systems install it with:"
+    echo_error "  apt install cryptsetup"
+    exit 1
+}
+
+
+# This makes the initramfs ask for the passphrase, velvet-os images have it
+if [ ! -e "${CHROOTDIR}/usr/share/initramfs-tools/hooks/cryptroot" ]; then
+    chroot_execute apt-get update
+    chroot_pkginstall cryptsetup-initramfs
+fi
+
+
+touch "${_BUILDDIR}/encrypt"
+echo_debug "The root partition will be encrypted. The passphrase is asked when writing."

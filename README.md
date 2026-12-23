@@ -5,7 +5,7 @@ or USB stick which boots straight into the result. Made for giving old
 Chromebooks a second life.
 
 > **Looking for encrypted Raspberry Pis?** Use the `master` branch (4.x). 5.x
-> does not have encryption or remote unlocking yet.
+> does not support Raspberry Pi OS or remote unlocking yet.
 
 ## Boards
 
@@ -25,7 +25,7 @@ You need a Debian based system with the same architecture as the board, for
 example a Chromebook running velvet-os, about 15 GB of free space, and:
 
 ```
-sudo apt install fdisk parted rsync xz-utils wget btrfs-progs dosfstools e2fsprogs
+sudo apt install fdisk parted rsync xz-utils wget btrfs-progs dosfstools e2fsprogs cryptsetup
 ```
 
 1. Copy an example. `personal/` is ignored by git:
@@ -50,14 +50,28 @@ sudo apt install fdisk parted rsync xz-utils wget btrfs-progs dosfstools e2fspro
 The unpacked image stays in `personal/basic/build`. Answer `n` to "Rebuild?" to
 write it to another disk.
 
+## Encryption
+
+The examples ending in `-encrypted` encrypt the root partition with LUKS2. You
+choose the passphrase when the disk is written, and type it at every start.
+
+- **There is no way to get the data back without the passphrase.**
+- It protects a lost or stolen machine which is switched off. It does not protect
+  a running one, or one which somebody changed and gave back: `/boot` is not
+  encrypted.
+- An encrypted system can only be written to a disk, not to an image file. All
+  copies of the file would have the same encryption key.
+- To change the passphrase later: `sudo cryptsetup luksChangeKey /dev/<root
+  partition>`
+
 ## How it works
 
 - `boards/` has the facts about the hardware: partitions, filesystems and how
   it boots.
 - `examples/` has the recipes. A recipe names a board and an image, and lists
   the hooks to run in the unpacked image.
-- `hooks/recipe-*.hook` are the hooks for recipes. So far there is one,
-  `recipe-hostname`.
+- `hooks/recipe-*.hook` are the hooks for recipes: `recipe-hostname` and
+  `recipe-encrypt`.
 - `hooks/to-port/` has the hooks of 4.x which are still to be moved to 5.x.
 
 The plan is in [docs/design-5.x.md](docs/design-5.x.md).

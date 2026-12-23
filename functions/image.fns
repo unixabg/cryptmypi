@@ -67,6 +67,51 @@ image_copy_boot(){
 }
 
 
+# Asks for a new passphrase, sets _PASSPHRASE
+image_ask_passphrase(){
+    local _AGAIN
+    echo ""
+    echo_info "Choose the passphrase for the encrypted disk. It is asked at every start."
+    echo_info "Without it nobody can read the data again, also not you."
+    while true; do
+        read -rs -p "Passphrase: " _PASSPHRASE; echo ""
+        if [ "${#_PASSPHRASE}" -lt 8 ]; then
+            echo_warn "Use at least 8 characters."
+            continue
+        fi
+        # Other characters may not be on the keyboard layout used at start
+        if [[ "${_PASSPHRASE}" == *[!\ -~]* ]]; then
+            echo_warn "Use only letters without accents, digits, spaces and common symbols."
+            continue
+        fi
+        read -rs -p "Again:      " _AGAIN; echo ""
+        [ "${_PASSPHRASE}" != "${_AGAIN}" ] || return 0
+        echo_warn "The passphrases are not the same."
+    done
+}
+
+
+# Encrypts a partition with _PASSPHRASE and opens it, sets _LUKSUUID and _LUKSNAME
+image_luks_create(){
+    # The memory limit is for machines with only 2 GB: they have to be able to
+    # open a disk which was written on a larger machine
+    printf '%s' "${_PASSPHRASE}" | cryptsetup luksFormat --batch-mode --type luks2 \
+        --pbkdf-memory 524288 --key-file - "$1"
+    _LUKSUUID=$(cryptsetup luksUUID "$1")
+    # The name is unique too, this machine may have an encrypted disk itself
+    _LUKSNAME="luks-${_LUKSUUID}"
+    printf '%s' "${_PASSPHRASE}" | cryptsetup open --type luks2 --allow-discards \
+        --key-file - "$1" "${_LUKSNAME}"
+    _PASSPHRASE=""
+}
+
+
+image_luks_close(){
+    cryptsetup close "${_LUKSNAME}"
+    _LUKSNAME=""
+}
+
+
 # Mounts what programs in the chroot need and sets CHROOTDIR
 image_chroot_mount(){
     export CHROOTDIR="$1"
@@ -129,6 +174,9 @@ image_cleanup(){
     for _ITEM in $(image_mounts); do
         umount "${_ITEM}" || umount -l "${_ITEM}" || true
     done
+    if [ -n "${_LUKSNAME}" ]; then
+        cryptsetup close "${_LUKSNAME}" || true
+    fi
     for _ITEM in ${_IMAGE_LOOPS}; do
         losetup -d "${_ITEM}" || true
     done
