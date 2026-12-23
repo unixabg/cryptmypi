@@ -1,7 +1,7 @@
 # cryptmypi 5.x design
 
-Status: milestone 1 is implemented and boots in QEMU with a small test image.
-It still has to be tested with a velvet-os image on a Chromebook.
+Status: milestone 1 is done. A velvet-os trixie image was written to the
+internal drive of a Samsung Chromebook 4 (XE310XBA) and boots.
 
 ## Goal
 
@@ -17,6 +17,7 @@ is for:
 
 4.x already works this way for Raspberry Pi images. 5.x keeps the profile
 directory and the hooks, and removes the assumption that the target is a Pi.
+Profiles for 4.x do not work with 5.x, they stay in the `master` branch.
 
 ## The result
 
@@ -44,11 +45,10 @@ web page, an encrypted laptop asks for a passphrase first.
 
 - `boards/<board>.conf`: the hardware facts, one file for each kind of image
 - `examples/<board>-<purpose>/cryptmypi.conf`: the recipe
-- `hooks/8*-image-*.hook`: the stages
+- `hooks/recipe-*.hook`: the hooks which recipes can use
+- `hooks/[0-9]*.hook`: the stages
 - `functions/image.fns`: helper functions for the stages
-
-A profile which sets `_BOARD` uses these stages. All other profiles work as in
-4.x.
+- `hooks/to-port/`: hooks of 4.x which are not ported yet
 
 ## Projects
 
@@ -69,13 +69,14 @@ cryptmypi uses the images unchanged and does not fork the imagebuilder.
 4. **Write**: write to a device, or to a new image if it is not encrypted.
 5. **First boot**: create what must be unique on each machine.
 
-Stages 1 to 3 are stage 1 of 4.x, stage 4 is stage 2 of 4.x. Stage 5 is new.
+The script runs 1 to 3 as "stage 1" and 4 as "stage 2", as in 4.x. First boot is
+not implemented yet.
 
 ## Board description
 
 A small file for each kind of base image, so that hooks do not have to guess:
 
-| | x86 Chromebook | Raspberry Pi 4 (velvet-os) | kukui Chromebook |
+| | x86 Chromebook | Raspberry Pi 4 (untested) | kukui Chromebook (planned) |
 |---|---|---|---|
 | Architecture | x86_64 | aarch64 | aarch64 |
 | Boot partition | 2, ext4 | 1, fat | 3, ext4 |
@@ -130,18 +131,17 @@ they come later.
 
 ## Milestones
 
-1. x86 Chromebook, trixie: a recipe that only sets the hostname, written to a
-   USB stick and booted.
+1. Done: x86 Chromebook, trixie, a recipe that only sets the hostname.
 2. Kiosk recipe.
 3. Encrypted laptop recipe, passphrase at the keyboard.
 4. Dropbear unlock on the local network, then phone home, over ethernet.
-5. Raspberry Pi OS on the new code, to replace 4.x.
-6. Wifi before unlock, ARM Chromebooks, Raspberry Pi 5.
+5. ARM Chromebooks, starting with kukui.
+6. Wifi before unlock.
+7. Raspberry Pi with everything 4.x can do. Until then 5.x is not merged into
+   `master`.
 
 ## Open questions
 
-- Is a recipe still a directory with a `cryptmypi.conf`, so that 4.x profiles
-  need few changes?
 - Should images be signed? A sha256 only shows that the download is intact.
 - Is a USB installer needed, for encrypting many machines without a second
   computer?

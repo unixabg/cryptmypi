@@ -1,77 +1,66 @@
 # cryptmypi 5.x (in development)
 
-> **This branch is not ready for use.** Please use the `master` branch (4.x)
-> for now. The plan for 5.x is in [docs/design-5.x.md](docs/design-5.x.md).
-> Everything below still describes 4.x.
->
-> Working so far: `examples/chromebook_x86_uefi-basic` writes a velvet-os image
-> for x86 Chromebooks with its own hostname to a USB stick. Set `_IMAGEURL` and
-> `_IMAGESHA` in its `cryptmypi.conf` first. It has to run as root on an x86_64
-> Debian system, for example velvet-os itself, with `fdisk parted rsync xz-utils
-> wget btrfs-progs dosfstools e2fsprogs cryptsetup`.
+Takes a prebuilt Linux image, changes it with a recipe, and writes it to a disk
+or USB stick which boots straight into the result. Made for giving old
+Chromebooks a second life.
 
-Assists in the full setup of [encrypted] Raspberry Pis. Able to maintain multiple setup configurations, for multiple usages, offers a multitude of modular configurations hooks providing out-of-the-box optional features for initramfs (while the system in encrypted) and the actual system (after boot).
+> **Looking for encrypted Raspberry Pis?** Use the `master` branch (4.x). 5.x
+> does not have encryption or remote unlocking yet.
 
-**Note:** Only tested on:
-- Host OS: Debian 10 and Kali
-- Target OS: Kali, Raspberry Pi OS, and Ubuntu
-- Target Hardware: Raspberry Pi 2, 3, and 4
-- irc channel oftc/#cryptmypi
+## Boards
 
-## How it works
+| Board | Computers | Status |
+|---|---|---|
+| `chromebook_x86_uefi` | x86 Chromebooks with UEFI firmware | works, tested on a Samsung Chromebook 4 |
+| `raspberry_pi_4` | Raspberry Pi 4B | untested |
 
-A configuration profile defines 2 stages:
-
-1. A base OS image is extracted.
-2. The build is written to an SD card.
-
-Optional configuration hooks can be set in any of the stages:
-- Configurations applied on stage 1 will be available to the stage 2. Each time the script runs it will check if a stage 1 build is already present, and will ask if it should be used or if it should be rebuilt.
-- Stage 2 can be executed as many times as wanted without affecting stage 1's build. Every configuration applied in stage 2 will be applied directly to the SD card.
-
-## Capabilities
-
-1. **FULL DISK ENCRYPTION**: Although the project can be used to set up an unencrypted RPi box, it is currently capable to set up a fully encrypted Kali, Pi OS, or Ubuntu Linux.
-
-- unlockable remotely through dropbear's ssh;
-- served through ethernet or wifi;
-- exposed to the internet using reverse forwarding: sshhub.de (or custom ssh server) as a jumphost;
-- bypass firewalls using IODINE;
-- and a nuke password can be set;
-
-2. **OPERATIONAL**: System optional hooks can assist in many common configurations.
-
-- setting ondemand cpu governor to reduce battery usage;
-- wireless network / adaptors can be pre-configured;
-- system DNS server configuration;
-- changing the root password;
-- openVPN client configuration;
-- ssh service, with authorized_keys;
-- ssh exposure to the internet through reverse forwarding: sshhub.de as a jumphost;
-
-## Scenarios
-
-Example configurations are provided in the project examples directory.
-
-Each example outlines a possible configurations scenario, from building a standard kali to building an encrypted drop box RPi for remote control.
-
-## Installation
-
-Clone this git repo.
+The images come from [velvet-os](https://github.com/velvet-os/imagebuilder).
+Test images for Chromebooks are published by
+[chromebook-image-builder](https://github.com/unixabg/chromebook-image-builder).
 
 ## Usage
 
-Simply:
+You need a Debian based system with the same architecture as the board, for
+example a Chromebook running velvet-os, about 15 GB of free space, and:
 
-$ `./cryptmypi.sh configuration_profile_directory`
+```
+sudo apt install fdisk parted rsync xz-utils wget btrfs-progs dosfstools e2fsprogs
+```
 
-`configuration_profile_directory` should be an existing configuration directory. Use one of the provided examples or create your own.
+1. Copy an example. `personal/` is ignored by git:
 
-## Explore stage2
-You can decrypt, mount and chroot an SD card by using the `explore` pre-configuration:
+   ```
+   mkdir -p personal
+   cp -r examples/chromebook_x86_uefi-basic personal/basic
+   ```
 
-$ `./cryptmypi.sh examples/explore configuration_profile_directory`
+2. Set `_IMAGEURL`, `_IMAGESHA` and `_HOSTNAME` in
+   `personal/basic/cryptmypi.conf`.
 
-There is an actual `explore` directory that contains a customized configuration profile. This profile overwrites the default stage1 and stage2 hooks so that no formatting, partitioning, etc. is done. It reads another configuration profile and mounts a block device accordingly.
+3. Find the name of the target disk with `lsblk` and write to it.
+   **Everything on it is overwritten.**
 
-Additionally, you can use this "hack" configuration for more than chrooting to bash. You may update existing systems by copying the `examples/explore` directory and changing `stage2_optional_hooks` to execute optional hooks or other commands.
+   ```
+   sudo ./cryptmypi.sh --device /dev/sdX personal/basic
+   ```
+
+   With a name ending in `.img` it creates an image file instead.
+
+The unpacked image stays in `personal/basic/build`. Answer `n` to "Rebuild?" to
+write it to another disk.
+
+## How it works
+
+- `boards/` has the facts about the hardware: partitions, filesystems and how
+  it boots.
+- `examples/` has the recipes. A recipe names a board and an image, and lists
+  the hooks to run in the unpacked image.
+- `hooks/recipe-*.hook` are the hooks for recipes. So far there is one,
+  `recipe-hostname`.
+- `hooks/to-port/` has the hooks of 4.x which are still to be moved to 5.x.
+
+The plan is in [docs/design-5.x.md](docs/design-5.x.md).
+
+## Contact
+
+irc channel oftc/#cryptmypi
