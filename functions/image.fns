@@ -78,8 +78,25 @@ image_chroot_mount(){
 }
 
 
+# Unmounts, but gives other programs some time to let go: a desktop for example
+# looks at everything which is mounted
+image_umount(){
+    local _TRY
+    for _TRY in 1 2 3 4 5 6 7 8 9 10; do
+        umount "$1" 2> /dev/null && return
+        sleep 1
+    done
+    umount "$1"
+}
+
+
 image_chroot_umount(){
-    umount "${CHROOTDIR}/proc" "${CHROOTDIR}/sys" "${CHROOTDIR}/dev/pts" "${CHROOTDIR}/dev"
+    local _DIR
+    for _DIR in proc sys dev/pts dev; do
+        # There is nothing to lose in these, so they can also be detached while
+        # they are in use
+        image_umount "${CHROOTDIR}/${_DIR}" || umount -l "${CHROOTDIR}/${_DIR}"
+    done
     export CHROOTDIR=""
 }
 

@@ -158,9 +158,9 @@ image_chroot_umount
 
 
 echo_debug "Writing everything to the disk ..."
-[ -z "${_BOARD_EFIPART}" ] || umount "${_TARGET}/boot/efi"
-umount "${_TARGET}/boot"
-umount "${_TARGET}"
+[ -z "${_BOARD_EFIPART}" ] || image_umount "${_TARGET}/boot/efi"
+image_umount "${_TARGET}/boot"
+image_umount "${_TARGET}"
 rmdir "${_TARGET}"
 sync
 if [ "${_DISK}" != "${_BLKDEV}" ]; then
