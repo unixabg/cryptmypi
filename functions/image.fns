@@ -37,13 +37,15 @@ image_partdev(){
 }
 
 
-# Creates a filesystem: <type> <label> <partition device>
+# Creates a filesystem: <type> <partition device>
+# It gets no label: everything uses the id, and with the labels of velvet-os a
+# velvet-os USB stick could mix up its partitions with the ones created here.
 image_mkfs(){
     case "$1" in
-        vfat)  mkfs.vfat -F 32 -n "$2" "$3" > /dev/null ;;
+        vfat)  mkfs.vfat -F 32 "$2" > /dev/null ;;
         # no journal: fewer writes on sd cards and usb sticks
-        ext4)  mkfs.ext4 -q -F -O ^has_journal -L "$2" "$3" ;;
-        btrfs) mkfs.btrfs --quiet --force -m single -L "$2" "$3" ;;
+        ext4)  mkfs.ext4 -q -F -O ^has_journal "$2" ;;
+        btrfs) mkfs.btrfs --quiet --force -m single "$2" ;;
         *)
             echo_error "ERROR: Unknown filesystem type '$1' in boards/${_BOARD}.conf. Exiting ..."
             exit 1

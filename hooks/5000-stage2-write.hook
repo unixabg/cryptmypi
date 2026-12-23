@@ -60,9 +60,9 @@ image_settle "${_DISK}"
 # have the same ones, and a machine with two of them (internal drive and USB
 # stick) could mix them up. ------------------------------------------------
 echo_debug "Creating the filesystems ..."
-[ -z "${_BOARD_EFIPART}" ] || image_mkfs vfat "${_BOARD_EFILABEL}" "${_EFIDEV}"
-image_mkfs "${_BOARD_BOOTFS}" "${_BOARD_BOOTLABEL}" "${_BOOTDEV}"
-image_mkfs "${_BOARD_ROOTFS}" "${_BOARD_ROOTLABEL}" "${_ROOTDEV}"
+[ -z "${_BOARD_EFIPART}" ] || image_mkfs vfat "${_EFIDEV}"
+image_mkfs "${_BOARD_BOOTFS}" "${_BOOTDEV}"
+image_mkfs "${_BOARD_ROOTFS}" "${_ROOTDEV}"
 # grub only uses a filesystem id once udev knows it
 image_settle "${_DISK}"
 [ -z "${_BOARD_EFIPART}" ] || _EFIUUID=$(blkid -p -s UUID -o value "${_EFIDEV}")
