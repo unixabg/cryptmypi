@@ -45,7 +45,7 @@ else
 fi
 _ROOTDEV=$(image_partdev "${_DISK}" "${_BOARD_ROOTPART}")
 _BOOTDEV=$(image_partdev "${_DISK}" "${_BOARD_BOOTPART}")
-_EFIDEV=$(image_partdev "${_DISK}" "${_BOARD_EFIPART}")
+[ -z "${_BOARD_EFIPART}" ] || _EFIDEV=$(image_partdev "${_DISK}" "${_BOARD_EFIPART}")
 
 
 # Partitions: same table with new ids, root is made as large as possible -----
@@ -60,25 +60,12 @@ image_settle "${_DISK}"
 # have the same ones, and a machine with two of them (internal drive and USB
 # stick) could mix them up. ------------------------------------------------
 echo_debug "Creating the filesystems ..."
-mkfs.vfat -F 32 -n "${_BOARD_EFILABEL}" "${_EFIDEV}" > /dev/null
-case "${_BOARD_BOOTFS}" in
-    ext4)  mkfs.ext4 -q -F -O ^has_journal -m 0 -L "${_BOARD_BOOTLABEL}" "${_BOOTDEV}" ;;
-    *)
-        echo_error "ERROR: Unknown _BOARD_BOOTFS '${_BOARD_BOOTFS}'. Exiting ..."
-        exit 1
-        ;;
-esac
-case "${_BOARD_ROOTFS}" in
-    btrfs) mkfs.btrfs --quiet --force -m single -L "${_BOARD_ROOTLABEL}" "${_ROOTDEV}" ;;
-    ext4)  mkfs.ext4 -q -F -L "${_BOARD_ROOTLABEL}" "${_ROOTDEV}" ;;
-    *)
-        echo_error "ERROR: Unknown _BOARD_ROOTFS '${_BOARD_ROOTFS}'. Exiting ..."
-        exit 1
-        ;;
-esac
+[ -z "${_BOARD_EFIPART}" ] || image_mkfs vfat "${_BOARD_EFILABEL}" "${_EFIDEV}"
+image_mkfs "${_BOARD_BOOTFS}" "${_BOARD_BOOTLABEL}" "${_BOOTDEV}"
+image_mkfs "${_BOARD_ROOTFS}" "${_BOARD_ROOTLABEL}" "${_ROOTDEV}"
 # grub only uses a filesystem id once udev knows it
 image_settle "${_DISK}"
-_EFIUUID=$(blkid -p -s UUID -o value "${_EFIDEV}")
+[ -z "${_BOARD_EFIPART}" ] || _EFIUUID=$(blkid -p -s UUID -o value "${_EFIDEV}")
 _BOOTUUID=$(blkid -p -s UUID -o value "${_BOOTDEV}")
 _ROOTUUID=$(blkid -p -s UUID -o value "${_ROOTDEV}")
 
@@ -105,17 +92,19 @@ fi
 
 echo_debug "Copying the boot files ..."
 mount "${_BOOTDEV}" "${_TARGET}/boot"
-mkdir "${_TARGET}/boot/efi"
-mount "${_EFIDEV}" "${_TARGET}/boot/efi"
-rsync -aHAXS --numeric-ids --exclude='/efi' "${_BUILDDIR}/root/boot/" "${_TARGET}/boot/"
-rsync -rt "${_BUILDDIR}/root/boot/efi/" "${_TARGET}/boot/efi/"
+image_copy_boot "${_BOARD_BOOTFS}" "${_BUILDDIR}/root/boot" "${_TARGET}/boot" --exclude=/efi
+if [ -n "${_BOARD_EFIPART}" ]; then
+    mkdir "${_TARGET}/boot/efi"
+    mount "${_EFIDEV}" "${_TARGET}/boot/efi"
+    image_copy_boot vfat "${_BUILDDIR}/root/boot/efi" "${_TARGET}/boot/efi"
+fi
 
 
 # Use the new ids ------------------------------------------------------------
 echo_debug "Updating fstab ..."
 image_fstab_uuid "${_TARGET}/etc/fstab" / "${_ROOTUUID}"
 image_fstab_uuid "${_TARGET}/etc/fstab" /boot "${_BOOTUUID}"
-image_fstab_uuid "${_TARGET}/etc/fstab" /boot/efi "${_EFIUUID}"
+[ -z "${_BOARD_EFIPART}" ] || image_fstab_uuid "${_TARGET}/etc/fstab" /boot/efi "${_EFIUUID}"
 
 echo_debug "Installing the boot loader ..."
 image_chroot_mount "${_TARGET}"
@@ -132,6 +121,13 @@ case "${_BOARD_BOOTLOADER}" in
             exit 1
         }
         ;;
+    extlinux)
+        sed -i "/^ *APPEND /s#root=[^ ]*#root=UUID=${_ROOTUUID}#" "${_TARGET}/boot/extlinux/extlinux.conf"
+        grep -q "root=UUID=${_ROOTUUID}" "${_TARGET}/boot/extlinux/extlinux.conf" || {
+            echo_error "ERROR: extlinux.conf does not use the new filesystem id. Exiting ..."
+            exit 1
+        }
+        ;;
     *)
         echo_error "ERROR: Unknown _BOARD_BOOTLOADER '${_BOARD_BOOTLOADER}'. Exiting ..."
         exit 1
@@ -141,7 +137,7 @@ image_chroot_umount
 
 
 echo_debug "Writing everything to the disk ..."
-umount "${_TARGET}/boot/efi"
+[ -z "${_BOARD_EFIPART}" ] || umount "${_TARGET}/boot/efi"
 umount "${_TARGET}/boot"
 umount "${_TARGET}"
 rmdir "${_TARGET}"

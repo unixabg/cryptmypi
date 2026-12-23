@@ -26,3 +26,8 @@ if [ "$(uname -m)" != "${_BOARD_ARCH}" ]; then
     echo_error "ERROR: ${_BOARD} images need a ${_BOARD_ARCH} machine, this is $(uname -m). Exiting ..."
     exit 1
 fi
+
+
+if [ -n "${_BOARD_UNTESTED}" ]; then
+    echo_warn "WARNING: The board ${_BOARD} is untested. Reports are welcome."
+fi

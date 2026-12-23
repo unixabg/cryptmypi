@@ -37,6 +37,34 @@ image_partdev(){
 }
 
 
+# Creates a filesystem: <type> <label> <partition device>
+image_mkfs(){
+    case "$1" in
+        vfat)  mkfs.vfat -F 32 -n "$2" "$3" > /dev/null ;;
+        # no journal: fewer writes on sd cards and usb sticks
+        ext4)  mkfs.ext4 -q -F -O ^has_journal -L "$2" "$3" ;;
+        btrfs) mkfs.btrfs --quiet --force -m single -L "$2" "$3" ;;
+        *)
+            echo_error "ERROR: Unknown filesystem type '$1' in boards/${_BOARD}.conf. Exiting ..."
+            exit 1
+            ;;
+    esac
+}
+
+
+# Copies the files of a boot partition: <type> <from> <to> [rsync options]
+image_copy_boot(){
+    local _TYPE="$1" _FROM="$2" _TO="$3"
+    shift 3
+    if [ "${_TYPE}" = "vfat" ]; then
+        # vfat has no owners, permissions or links
+        rsync -rt "$@" "${_FROM}/" "${_TO}/"
+    else
+        rsync -aHAXS --numeric-ids "$@" "${_FROM}/" "${_TO}/"
+    fi
+}
+
+
 # Mounts what programs in the chroot need and sets CHROOTDIR
 image_chroot_mount(){
     export CHROOTDIR="$1"
