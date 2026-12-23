@@ -1,4 +1,8 @@
-# cryptmypi 4.x
+# cryptmypi 5.x (in development)
+
+> **This branch is not ready for use.** Please use the `master` branch (4.x)
+> for now. The plan for 5.x is in [docs/design-5.x.md](docs/design-5.x.md).
+> Everything below still describes 4.x.
 
 Assists in the full setup of [encrypted] Raspberry Pis. Able to maintain multiple setup configurations, for multiple usages, offers a multitude of modular configurations hooks providing out-of-the-box optional features for initramfs (while the system in encrypted) and the actual system (after boot).
 
