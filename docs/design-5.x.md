@@ -1,6 +1,7 @@
 # cryptmypi 5.x design
 
-Status: draft, nothing here is implemented yet.
+Status: milestone 1 is implemented and boots in QEMU with a small test image.
+It still has to be tested with a velvet-os image on a Chromebook.
 
 ## Goal
 
@@ -16,6 +17,38 @@ is for:
 
 4.x already works this way for Raspberry Pi images. 5.x keeps the profile
 directory and the hooks, and removes the assumption that the target is a Pi.
+
+## The result
+
+What you end up with is a USB stick, or another disk, which boots straight into
+the finished system. There is no installer and nothing to set up by hand. With
+a target name ending in `.img` the same result is written to an image file.
+
+For milestone 1:
+
+```
+sudo ./cryptmypi.sh --device /dev/sdX examples/chromebook_x86_uefi-basic
+```
+
+| Partition | Contents |
+|---|---|
+| 1 EFI | the same as in the velvet-os image |
+| 2 /boot | the same, only grub.cfg is updated |
+| 3 root | new btrfs filesystem as large as the stick allows, with the hostname from the recipe |
+
+Put the stick in the Chromebook and it boots to the velvet-os desktop, with the
+new hostname. Later recipes change what is in partition 3: a kiosk boots to a
+web page, an encrypted laptop asks for a passphrase first.
+
+## Files
+
+- `boards/<board>.conf`: the hardware facts, one file for each kind of image
+- `examples/<board>-<purpose>/cryptmypi.conf`: the recipe
+- `hooks/8*-image-*.hook`: the stages
+- `functions/image.fns`: helper functions for the stages
+
+A profile which sets `_BOARD` uses these stages. All other profiles work as in
+4.x.
 
 ## Projects
 
