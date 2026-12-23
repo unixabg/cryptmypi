@@ -12,7 +12,7 @@ Chromebooks a second life.
 | Board | Computers | Status |
 |---|---|---|
 | `chromebook_x86_uefi` | x86 Chromebooks with UEFI firmware | works, tested on a Samsung Chromebook 4 |
-| `chromebook_kukui` | ARM Chromebooks with MediaTek MT8183 | untested |
+| `chromebook_kukui` | ARM Chromebooks with MediaTek MT8183 | works, tested on an HP Chromebook 11MK G9 EE |
 | `raspberry_pi_4` | Raspberry Pi 4B | untested |
 
 The images come from [velvet-os](https://github.com/velvet-os/imagebuilder).

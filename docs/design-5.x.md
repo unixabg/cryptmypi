@@ -1,7 +1,8 @@
 # cryptmypi 5.x design
 
 Status: milestone 1 is done. A velvet-os trixie image was written to the
-internal drive of a Samsung Chromebook 4 (XE310XBA) and boots.
+internal drive of a Samsung Chromebook 4 (XE310XBA) and boots. The same works with
+a forky image on an HP Chromebook 11MK G9 EE (kukui).
 
 ## Goal
 
@@ -76,7 +77,7 @@ not implemented yet.
 
 A small file for each kind of base image, so that hooks do not have to guess:
 
-| | x86 Chromebook | Raspberry Pi 4 (untested) | kukui Chromebook (untested) |
+| | x86 Chromebook | Raspberry Pi 4 (untested) | kukui Chromebook |
 |---|---|---|---|
 | Architecture | x86_64 | aarch64 | aarch64 |
 | Boot partition | 2, ext4 | 1, fat | 3, ext4 |
@@ -137,8 +138,7 @@ kernel, so the filesystems have no labels.
 2. Kiosk recipe.
 3. Encrypted laptop recipe, passphrase at the keyboard.
 4. Dropbear unlock on the local network, then phone home, over ethernet.
-5. ARM Chromebooks, starting with kukui. The basic recipe is there and has to be
-   tested.
+5. ARM Chromebooks: kukui is done, others can follow with their own board file.
 6. Wifi before unlock.
 7. Raspberry Pi with everything 4.x can do. Until then 5.x is not merged into
    `master`.
