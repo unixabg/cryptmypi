@@ -244,6 +244,19 @@ fi
 [ -z "${_BLKDEV_OVERRIDE}" ] || _BLKDEV=${_BLKDEV_OVERRIDE}
 
 
+# Load the board description. Profiles which set _BOARD use the image stages
+# (docs/design-5.x.md), all others work as in 4.x.
+if [ -n "${_BOARD}" ]; then
+    if [ ! -f "${_BASEDIR}/boards/${_BOARD}.conf" ]; then
+        echo "ERROR: No '${_BOARD}.conf' file found in ${_BASEDIR}/boards/. Exiting ..."
+        exit 1
+    fi
+    . "${_BASEDIR}/boards/${_BOARD}.conf"
+    # The stages run in the build directory
+    [[ "${_BLKDEV}" == /* ]] || _BLKDEV="${_CURRDIR}/${_BLKDEV}"
+fi
+
+
 # Configuration dependent variables
 export _IMAGENAME=$(basename ${_IMAGEURL})
 
@@ -279,6 +292,14 @@ stage1(){
 v${_VER}
 ###############################################################################
 EOF
+    if [ -n "${_BOARD}" ]; then
+        myhooks "image-tools"
+        myhooks "image-fetch"
+        myhooks "image-unpack"
+        myhooks "image-recipe"
+        return
+    fi
+
     function_exists "stage1_hooks" && {
         echo ""
         echo "--- Custom STAGE1 SELECTED"
@@ -350,13 +371,24 @@ v${_VER}
 EOF
 
     restore_output
-    cat << EOF
+    if [ -n "${_BOARD}" ]; then
+        cat << EOF
+
+Cryptmypi will overwrite ${_BLKDEV} with:
+    - image:    ${_IMAGENAME}
+    - board:    ${_BOARD}
+    - hostname: ${_HOSTNAME}
+
+EOF
+    else
+        cat << EOF
 
 Cryptmypi will attempt to perform the following operations on the sdcard:
     1. Partition and format the sdcard.
     2. Create bootable sdcard with LUKS encrypted root partition.
 
 EOF
+    fi
 
     # Not written as "$_STAGE2_CONFIRM && { ... } || { ... }": the second part
     # would also run, and confirm, if read fails (end of input, ctrl-d)
@@ -405,6 +437,12 @@ EOF
     redirect_output
     case "${_CONTINUE}" in
         'Yes, do as I say!')
+            if [ -n "${_BOARD}" ]; then
+                myhooks "image-tools"
+                myhooks "image-write"
+                return
+            fi
+
             function_exists "stage2_hooks" && {
                 echo ""
                 echo "--- Custom STAGE2 SELECTED"
@@ -449,6 +487,10 @@ execute(){
 
 # Cleanup EXIT Trap
 cleanup(){
+    if [ -n "${_BOARD}" ]; then
+        image_cleanup
+        return
+    fi
     chroot_umount || true
     umount ${_BLKDEV}* || true
     umount /mnt/cryptmypi || {
@@ -491,6 +533,8 @@ main(){
             echo ""
             case "${_CONTINUE}" in
                 'y')
+                    # Never delete below a mount left over from another run
+                    [ -z "${_BOARD}" ] || myhooks "image-tools"
                     $_RMBUILD_ONREBUILD && {
                         echo "Removing current build files..."
                         $_SIMULATE || rm -Rf ${_BUILDDIR}
