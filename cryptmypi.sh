@@ -514,25 +514,20 @@ main(){
         local _CONTINUE
         while true
         do
-            $_STAGE1_CONFIRM && {
-                echo "Rebuild? (y/N)"
-                read _CONTINUE
-                _CONTINUE=`echo "${_CONTINUE}" | sed -e 's/\(.*\)/\L\1/'`
-            } || {
-                echo "STAGE1 confirmation set to FALSE: skipping confirmation"
-                $_STAGE1_REBUILD && {
-                    echo "Default set as REBUILD. STAGE1 will be rebuilt ..."
-                    _CONTINUE='y'
-                } || {
-                    echo "Default set as SKIP REBUILD. Skipping STAGE1 ..."
-                    _CONTINUE='n'
-                }
-            }
+            if $_STAGE1_CONFIRM; then
+                read -p "Rebuild? (y/N) " _CONTINUE
+            elif $_STAGE1_REBUILD; then
+                echo "STAGE1 confirmation set to FALSE: STAGE1 will be rebuilt ..."
+                _CONTINUE='y'
+            else
+                echo "STAGE1 confirmation set to FALSE: Skipping STAGE1 ..."
+                _CONTINUE='n'
+            fi
 
             redirect_output
             echo ""
-            case "${_CONTINUE}" in
-                'y')
+            case "${_CONTINUE,,}" in
+                y|yes)
                     # Never delete below a mount left over from another run
                     [ -z "${_BOARD}" ] || myhooks "image-tools"
                     $_RMBUILD_ONREBUILD && {
@@ -542,12 +537,13 @@ main(){
                     execute "both"
                     break;
                     ;;
-                'n')
+                ''|n|no)
                     execute "stage2"
                     break;
                     ;;
                 *)
-                    echo "Invalid input."
+                    echo "Please answer y or n."
+                    restore_output
                     ;;
             esac
         done
