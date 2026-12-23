@@ -358,8 +358,10 @@ Cryptmypi will attempt to perform the following operations on the sdcard:
 
 EOF
 
+    # Not written as "$_STAGE2_CONFIRM && { ... } || { ... }": the second part
+    # would also run, and confirm, if read fails (end of input, ctrl-d)
     local _CONTINUE
-    $_STAGE2_CONFIRM && {
+    if $_STAGE2_CONFIRM; then
         read -p "Press enter to continue."
 
         cat << EOF
@@ -394,11 +396,11 @@ EOF
 
         echo -n ": "
         read _CONTINUE
-    } || {
+    else
         echo "STAGE2 confirmation set to FALSE: skipping confirmation"
         echo "STAGE2 will execute (assuming 'Yes, do as I say!' input) ..."
         _CONTINUE='Yes, do as I say!'
-    }
+    fi
 
     redirect_output
     case "${_CONTINUE}" in
