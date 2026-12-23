@@ -1,4 +1,4 @@
-# Helpers for profiles which set _BOARD (5.x): see docs/design-5.x.md
+# Helpers for the stages, see docs/design-5.x.md
 
 # Loop devices attached by image_attach
 _IMAGE_LOOPS=""

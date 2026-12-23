@@ -29,3 +29,14 @@ backup_and_use_sshkey(){
         cp "${_TMP_KEYPATH}" "${_CONFDIR}/${_TMP_KEYNAME}"
     }
 }
+
+
+is_build_encrypted(){
+    test -e ${_BUILDDIR}/root/etc/cryptsetup-initramfs/conf-hook && {
+        if grep -q "CRYPTSETUP=y" ${_BUILDDIR}/root/etc/cryptsetup-initramfs/conf-hook; then
+            return 0;
+        else
+            return 1;
+        fi
+    } || return 1;
+}

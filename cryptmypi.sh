@@ -19,11 +19,12 @@ display_help(){
     cat << EOF
 
 Usage: $0 [OPTIONS] configuration_dir
-Assists in the full setup of [encrypted] Raspberry Pis.
+Applies a recipe to a prebuilt image and writes it to a disk.
 
 OPTIONS:
 
-    -d, --device <device>       Block device to use on stage 2
+    -d, --device <target>       Disk to use on stage 2, or a name ending in .img
+                                to create an image file
                                 (overrides _BLKDEV configuration)
 
     --force-stage1, --rebuild   Overrides previous builds without confirmation
@@ -32,20 +33,17 @@ OPTIONS:
     --skip-stage1, --no-rebuild Skips stage 1 (if a previous build exists)
 
     -s, --simulate              Simulate execution flow (does not call hooks)
-    --keep_build_dir            When rebuilding stage 1, use last build as base
-                                (default cleans up removing old build)
-
     --options                   Display execution options
     -h, --help                  Display this help and exit
     -o,--output <file>          Redirects stdout and stderr to <file>
 
 Examples:
-    $0 examples/kali-unencrypted
-    Executes script using examples/kali-unencrypted/cryptmypi.conf definitions
+    $0 --device test.img examples/chromebook_x86_uefi-basic
+    Executes script using examples/chromebook_x86_uefi-basic/cryptmypi.conf
+    and creates the image file test.img
 
-    $0 --device /dev/sdb /examples/kali-complete
-    Executes script using examples/kali-complete/cryptmypi.conf
-    using /dev/sdb as destination block device
+    $0 --device /dev/sdX examples/chromebook_x86_uefi-basic
+    The same, but overwrites the disk /dev/sdX
 
     $0 -o execution.log my/config/path
     Executes script using my/config/path/cryptmypi.conf
@@ -95,7 +93,6 @@ _BLKDEV_OVERRIDE=""
 _SHOW_OPTIONS=false
 _SIMULATE=false
 _STAGE1_REBUILD=""
-_RMBUILD_ONREBUILD=true
 
 # Parsing input parameters
 POSITIONAL=()
@@ -124,10 +121,6 @@ do
         --force-stage1|--rebuild)
             _STAGE1_CONFIRM=false
             _STAGE1_REBUILD=true
-            shift
-            ;;
-        --keep_build_dir)
-            _RMBUILD_ONREBUILD=false
             shift
             ;;
         --skip-stage1|--no-rebuild)
@@ -179,7 +172,6 @@ cat << EOF
    - CONFIRM STAGE 2        = ${_STAGE2_CONFIRM}
    - DEVICE OVERRIDE        = ${_BLKDEV_OVERRIDE:-"none (using _BLKDEV on cryptmypi.conf)"}
    - CONFIGURATION          = ${_CONFDIRNAME}
-   - RM BUILD ON REBUILD    = ${_RMBUILD_ONREBUILD}
 -------------------------------------------------------------------------------
 EOF
 }
@@ -214,12 +206,10 @@ export _CONFDIR=${_CURRDIR}/${_CONFDIRNAME}
 export _BUILDDIR=${_CONFDIR}/build
 export _FILESDIR=${_BASEDIR}/files
 export _IMAGEDIR=${_FILESDIR}/images
-export _CACHEDIR=${_FILESDIR}/cache
 
 
 # Creating Directories
 mkdir -p "${_IMAGEDIR}"
-mkdir -p "${_FILESDIR}"
 
 
 # Check if configuration file is present
@@ -227,8 +217,7 @@ if [ ! -f ${_CONFDIR}/cryptmypi.conf ]; then
     cat << EOF
 ERROR: No 'cryptmypi.conf' file found in the config folder!
 
-    You might try copying the default ./cryptmypi.conf file to the ${_CONFDIRNAME}/ directory, then attempt to run again.
-    Remember to edit the ${_CONFDIRNAME}/cryptmypi.conf with your desired settings.
+    Copy one of the directories in examples/ and edit its cryptmypi.conf.
 
 Exiting ...
 EOF
@@ -244,17 +233,21 @@ fi
 [ -z "${_BLKDEV_OVERRIDE}" ] || _BLKDEV=${_BLKDEV_OVERRIDE}
 
 
-# Load the board description. Profiles which set _BOARD use the image stages
-# (docs/design-5.x.md), all others work as in 4.x.
-if [ -n "${_BOARD}" ]; then
-    if [ ! -f "${_BASEDIR}/boards/${_BOARD}.conf" ]; then
-        echo "ERROR: No '${_BOARD}.conf' file found in ${_BASEDIR}/boards/. Exiting ..."
-        exit 1
-    fi
-    . "${_BASEDIR}/boards/${_BOARD}.conf"
-    # The stages run in the build directory
-    [[ "${_BLKDEV}" == /* ]] || _BLKDEV="${_CURRDIR}/${_BLKDEV}"
+# Load the board description
+if [ -z "${_BOARD}" ]; then
+    echo "ERROR: _BOARD is not set in ${_CONFDIRNAME}/cryptmypi.conf."
+    echo "Profiles for cryptmypi 4.x only work with the master branch. Exiting ..."
+    exit 1
 fi
+if [ ! -f "${_BASEDIR}/boards/${_BOARD}.conf" ]; then
+    echo "ERROR: No '${_BOARD}.conf' file found in ${_BASEDIR}/boards/. Exiting ..."
+    exit 1
+fi
+. "${_BASEDIR}/boards/${_BOARD}.conf"
+
+
+# The stages run in the build directory
+[[ "${_BLKDEV}" == /* ]] || _BLKDEV="${_CURRDIR}/${_BLKDEV}"
 
 
 # Configuration dependent variables
@@ -292,74 +285,14 @@ stage1(){
 v${_VER}
 ###############################################################################
 EOF
-    if [ -n "${_BOARD}" ]; then
-        myhooks "image-tools"
-        myhooks "image-fetch"
-        myhooks "image-unpack"
-        myhooks "image-recipe"
-        return
-    fi
-
-    function_exists "stage1_hooks" && {
-        echo ""
-        echo "--- Custom STAGE1 SELECTED"
-        function_summary stage1_hooks
-        echo ""
-        echo "--- Executing:"
-        stage1_hooks
-        echo ""
-    } || {
-        restore_output
-        while true
-        do
-            cat << EOF
-
-    1. Basic          (No encryption)
-    2. Encryption     (No remote unlock)
-    3. Complete       (Encryption + Dropbear)
-    4. Exit
-
-EOF
-
-            read -p "Enter choice [1 - 4] " _SELECTION
-            redirect_output
-            echo
-            case $_SELECTION in
-                1)  echo "--- Basic SELECTED: No encryption"
-                    stage1profile_noencryption
-                    break
-                    ;;
-                2)  echo "--- Encryption SELECTED"
-                    stage1profile_encryption
-                    break
-                    ;;
-                3)  echo "--- Complete SELECTED"
-                    stage1profile_complete
-                    break
-                    ;;
-                4)  break
-                    ;;
-                *)    echo -e "Invalid selection error ..." && sleep 2
-            esac
-        done
-
-
-    }
+    myhooks "stage1"
 }
 
 
 ############################
-# STAGE 2 Encrypt & Write SD
+# STAGE 2 Write
 ############################
 stage2(){
-    # Simple check for type of sdcard block device
-    if echo ${_BLKDEV} | grep -qs "mmcblk"
-    then
-        __PARTITIONPREFIX=p
-    else
-        __PARTITIONPREFIX=""
-    fi
-
     # Show Stage2 menu
     cat << EOF
 
@@ -371,8 +304,7 @@ v${_VER}
 EOF
 
     restore_output
-    if [ -n "${_BOARD}" ]; then
-        cat << EOF
+    cat << EOF
 
 Cryptmypi will overwrite ${_BLKDEV} with:
     - image:    ${_IMAGENAME}
@@ -380,15 +312,6 @@ Cryptmypi will overwrite ${_BLKDEV} with:
     - hostname: ${_HOSTNAME}
 
 EOF
-    else
-        cat << EOF
-
-Cryptmypi will attempt to perform the following operations on the sdcard:
-    1. Partition and format the sdcard.
-    2. Create bootable sdcard with LUKS encrypted root partition.
-
-EOF
-    fi
 
     # Not written as "$_STAGE2_CONFIRM && { ... } || { ... }": the second part
     # would also run, and confirm, if read fails (end of input, ctrl-d)
@@ -404,7 +327,7 @@ has the wrong block device for your system.
 
 ******************** P l e a s e ************************
 Double check and know you have the correct block device
-that matches your sdcard.
+you want to overwrite.
 
 ##################### W A R N I N G #####################
   ** ** ** There is no undoing these actions! ** ** **
@@ -437,21 +360,7 @@ EOF
     redirect_output
     case "${_CONTINUE}" in
         'Yes, do as I say!')
-            if [ -n "${_BOARD}" ]; then
-                myhooks "image-tools"
-                myhooks "image-write"
-                return
-            fi
-
-            function_exists "stage2_hooks" && {
-                echo ""
-                echo "--- Custom STAGE2 SELECTED"
-                function_summary stage2_hooks
-                echo ""
-                echo "--- Executing:"
-                stage2_hooks
-                echo ""
-            } || myhooks "stage2"
+            myhooks "stage2"
             ;;
         *)
             restore_output
@@ -487,18 +396,7 @@ execute(){
 
 # Cleanup EXIT Trap
 cleanup(){
-    if [ -n "${_BOARD}" ]; then
-        image_cleanup
-        return
-    fi
-    chroot_umount || true
-    umount ${_BLKDEV}* || true
-    umount /mnt/cryptmypi || {
-        umount -l /mnt/cryptmypi || true
-        umount -f /dev/mapper/crypt || true
-    }
-    [ -d /mnt/cryptmypi ] && rm -r /mnt/cryptmypi || true
-    cryptsetup luksClose crypt || true
+    image_cleanup
 }
 trap cleanup EXIT
 
@@ -528,12 +426,8 @@ main(){
             echo ""
             case "${_CONTINUE,,}" in
                 y|yes)
-                    # Never delete below a mount left over from another run
-                    [ -z "${_BOARD}" ] || myhooks "image-tools"
-                    $_RMBUILD_ONREBUILD && {
-                        echo "Removing current build files..."
-                        $_SIMULATE || rm -Rf ${_BUILDDIR}
-                    } || echo_warn "--keep_build_dir set: Not cleaning old build."
+                    echo "Removing current build files..."
+                    $_SIMULATE || rm -Rf ${_BUILDDIR}
                     execute "both"
                     break;
                     ;;

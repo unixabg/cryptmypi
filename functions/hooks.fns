@@ -1,12 +1,14 @@
 myhooks(){
     local _HOOK=''
+    local _FOUND=false
     if [ ! -z "${1}" ]; then
         _HOOKOP="${1}"
         echo ""
         echo_info "Attempting to run ${_HOOKOP} hooks ..."
-        for _HOOK in ${_BASEDIR}/hooks/????-${_HOOKOP}*.hook
+        for _HOOK in ${_BASEDIR}/hooks/????-${_HOOKOP}-*.hook ${_BASEDIR}/hooks/${_HOOKOP}.hook
         do
             if [ -e ${_HOOK} ]; then
+                _FOUND=true
                 echo_info "- Calling $(basename ${_HOOK}) ..."
                 $_SIMULATE && {
                     echo "SKIPPING: Simulation mode active: Hook will not be executed."
@@ -15,6 +17,10 @@ myhooks(){
                 echo ""
             fi
         done
+        $_FOUND || {
+            echo_error "ERROR: There is no hook '${_HOOKOP}' in ${_BASEDIR}/hooks. Exiting ..."
+            exit 1
+        }
     else
         echo_error "Hook operations not specified! Stopping here."
         exit 1
