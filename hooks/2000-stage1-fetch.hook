@@ -5,6 +5,22 @@ set -e
 _IMAGEFILE="${_IMAGEDIR}/${_IMAGENAME}"
 
 
+# Common mistakes in cryptmypi.conf
+if [[ -n "${_IMAGEPARTS}" && ! "${_IMAGEPARTS}" =~ ^[1-9][0-9]?$ ]]; then
+    echo_error "ERROR: _IMAGEPARTS is \"${_IMAGEPARTS}\", but it has to be the number of parts."
+    echo_error "With .part00 and .part01 it is \"2\". Leave it empty for a single file. Exiting ..."
+    exit 1
+fi
+if [[ "${_IMAGEURL}" == *.part[0-9]* ]]; then
+    echo_error "ERROR: _IMAGEURL has to end in .img.xz, without .partNN. Exiting ..."
+    exit 1
+fi
+if [[ -n "${_IMAGESHA}" && ! "${_IMAGESHA}" =~ ^[0-9a-f]{64}$ ]]; then
+    echo_error "ERROR: _IMAGESHA has to be the 64 characters of the checksum only. Exiting ..."
+    exit 1
+fi
+
+
 if [ -f "${_IMAGEFILE}" ]; then
     echo_debug "Image ${_IMAGENAME} already exists!"
 elif [[ "${_IMAGEURL}" == *CHANGEME* ]]; then
