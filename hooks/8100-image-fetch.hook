@@ -1,0 +1,37 @@
+#!/bin/bash
+set -e
+
+
+_IMAGEFILE="${_IMAGEDIR}/${_IMAGENAME}"
+
+
+if [ -f "${_IMAGEFILE}" ]; then
+    echo_debug "Image ${_IMAGENAME} already exists!"
+elif [[ "${_IMAGEURL}" == *CHANGEME* ]]; then
+    echo_error "ERROR: Set _IMAGEURL and _IMAGESHA in cryptmypi.conf. Exiting ..."
+    exit 1
+elif [ -n "${_IMAGEPARTS}" ]; then
+    # Images over 2 GiB are published as <name>.part00, <name>.part01, ...
+    rm -f "${_IMAGEFILE}.tmp"
+    for (( _PART=0; _PART<_IMAGEPARTS; _PART++ )); do
+        _PARTNAME=$(printf '%s.part%02d' "${_IMAGEURL}" ${_PART})
+        echo_debug "Downloading ${_PARTNAME} ..."
+        wget "${_PARTNAME}" -O - >> "${_IMAGEFILE}.tmp"
+    done
+    mv "${_IMAGEFILE}.tmp" "${_IMAGEFILE}"
+else
+    echo_debug "Downloading ${_IMAGEURL} ..."
+    wget "${_IMAGEURL}" -O "${_IMAGEFILE}.tmp"
+    mv "${_IMAGEFILE}.tmp" "${_IMAGEFILE}"
+fi
+
+
+if [ -z "${_IMAGESHA}" ]; then
+    echo_warn "SKIPPING: Image checksum will not be validated. _IMAGESHA was not defined."
+elif echo "${_IMAGESHA}  ${_IMAGEFILE}" | sha256sum --check --status; then
+    echo_debug "Done: Image is valid!"
+else
+    echo_error "ERROR: The checksum of ${_IMAGEFILE} is not valid."
+    echo_error "Check _IMAGESHA, or delete the file to download it again. Exiting ..."
+    exit 1
+fi

@@ -1,0 +1,74 @@
+# Helpers for profiles which set _BOARD (5.x): see docs/design-5.x.md
+
+# Loop devices attached by image_attach
+_IMAGE_LOOPS=""
+
+
+# Attaches an image file with its partitions, sets _IMAGE_LOOP
+image_attach(){
+    _IMAGE_LOOP=$(losetup --find --show --partscan "$@")
+    _IMAGE_LOOPS="${_IMAGE_LOOPS} ${_IMAGE_LOOP}"
+    image_settle "${_IMAGE_LOOP}"
+}
+
+
+image_detach(){
+    losetup -d "$1"
+    _IMAGE_LOOPS="${_IMAGE_LOOPS/ $1/}"
+}
+
+
+# Makes sure the partition devices of a disk are there
+image_settle(){
+    partprobe "$1" || true
+    if command -v udevadm > /dev/null; then
+        udevadm settle || true
+    fi
+}
+
+
+# Partition device for a disk and a partition number: sdb 1 is sdb1, but
+# mmcblk0 1 is mmcblk0p1
+image_partdev(){
+    case "$1" in
+        *[0-9]) echo "${1}p${2}" ;;
+        *)      echo "${1}${2}" ;;
+    esac
+}
+
+
+# Mounts what programs in the chroot need and sets CHROOTDIR
+image_chroot_mount(){
+    export CHROOTDIR="$1"
+    mount --bind /dev "${CHROOTDIR}/dev"
+    mount --make-private "${CHROOTDIR}/dev"
+    mount --bind /dev/pts "${CHROOTDIR}/dev/pts"
+    mount -t sysfs sysfs "${CHROOTDIR}/sys"
+    mount -t proc proc "${CHROOTDIR}/proc"
+}
+
+
+image_chroot_umount(){
+    umount "${CHROOTDIR}/proc" "${CHROOTDIR}/sys" "${CHROOTDIR}/dev/pts" "${CHROOTDIR}/dev"
+    export CHROOTDIR=""
+}
+
+
+# Lists everything mounted below the build directory, last mounted first
+image_mounts(){
+    awk -v dir="${_BUILDDIR}/" 'index($2, dir) == 1 { print $2 }' /proc/mounts | tac
+}
+
+
+# Called on exit, also after an error. It only touches mounts below the build
+# directory and loop devices attached by this run.
+image_cleanup(){
+    local _ITEM
+    cd /
+    for _ITEM in $(image_mounts); do
+        umount "${_ITEM}" || umount -l "${_ITEM}" || true
+    done
+    for _ITEM in ${_IMAGE_LOOPS}; do
+        losetup -d "${_ITEM}" || true
+    done
+}

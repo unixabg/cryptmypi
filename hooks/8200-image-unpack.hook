@@ -1,0 +1,39 @@
+#!/bin/bash
+set -e
+
+
+# base.img stays in the build directory: the write stage copies the partition
+# table and all partitions except root from it.
+echo_debug "Extracting ${_IMAGENAME} ..."
+case "${_IMAGENAME}" in
+    *.img.xz) xz --decompress --stdout "${_IMAGEDIR}/${_IMAGENAME}" > "${_BUILDDIR}/base.img" ;;
+    *.img)    cp --sparse=always "${_IMAGEDIR}/${_IMAGENAME}" "${_BUILDDIR}/base.img" ;;
+    *)
+        echo_error "ERROR: ${_IMAGENAME} is not an .img or .img.xz file. Exiting ..."
+        exit 1
+        ;;
+esac
+
+
+mkdir "${_BUILDDIR}/root" "${_BUILDDIR}/mount"
+image_attach --read-only "${_BUILDDIR}/base.img"
+
+
+echo_debug "Copying the root files ..."
+mount -o ro "$(image_partdev ${_IMAGE_LOOP} ${_BOARD_ROOTPART})" "${_BUILDDIR}/mount"
+# The swap file is made again when writing, it cannot simply be copied on btrfs
+if [ -f "${_BUILDDIR}/mount/swap/file.0" ]; then
+    stat -c %s "${_BUILDDIR}/mount/swap/file.0" > "${_BUILDDIR}/swapsize"
+fi
+rsync -aHAXS --numeric-ids --exclude=/swap/file.0 "${_BUILDDIR}/mount/" "${_BUILDDIR}/root/"
+umount "${_BUILDDIR}/mount"
+
+
+echo_debug "Copying the boot files ..."
+mount -o ro "$(image_partdev ${_IMAGE_LOOP} ${_BOARD_BOOTPART})" "${_BUILDDIR}/mount"
+rsync -aHAXS --numeric-ids --exclude=/lost+found "${_BUILDDIR}/mount/" "${_BUILDDIR}/root/boot/"
+umount "${_BUILDDIR}/mount"
+
+
+image_detach "${_IMAGE_LOOP}"
+rmdir "${_BUILDDIR}/mount"

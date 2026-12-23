@@ -1,0 +1,136 @@
+#!/bin/bash
+set -e
+
+
+if [ ! -f "${_BUILDDIR}/recipe-done" ]; then
+    echo_error "ERROR: The last build did not finish. Run again and choose to rebuild. Exiting ..."
+    exit 1
+fi
+
+
+_BASEIMG="${_BUILDDIR}/base.img"
+_TARGET="${_BUILDDIR}/target"
+
+
+# The target is a disk or an image file ------------------------------------
+if [ -b "${_BLKDEV}" ]; then
+    _DISK="${_BLKDEV}"
+    if [ "$(lsblk -dno TYPE "${_DISK}")" != "disk" ]; then
+        echo_error "ERROR: ${_DISK} is not a whole disk. Exiting ..."
+        exit 1
+    fi
+    if [ -n "$(lsblk -no MOUNTPOINT "${_DISK}" | tr -d '[:space:]')" ]; then
+        echo_error "ERROR: ${_DISK} is in use:"
+        lsblk "${_DISK}"
+        echo_error "Unmount it first if it is the right disk. Exiting ..."
+        exit 1
+    fi
+    if [ "$(blockdev --getss "${_DISK}")" != "512" ]; then
+        echo_error "ERROR: ${_DISK} does not have 512 byte sectors. Exiting ..."
+        exit 1
+    fi
+    if [ "$(blockdev --getsize64 "${_DISK}")" -lt "$(stat -c %s "${_BASEIMG}")" ]; then
+        echo_error "ERROR: ${_DISK} is smaller than the image. Exiting ..."
+        exit 1
+    fi
+elif [[ "${_BLKDEV}" == *.img ]]; then
+    echo_debug "Creating the image file ${_BLKDEV} ..."
+    rm -f "${_BLKDEV}"
+    truncate -s "${_OUTPUTSIZE:-$(stat -c %s "${_BASEIMG}")}" "${_BLKDEV}"
+    image_attach "${_BLKDEV}"
+    _DISK="${_IMAGE_LOOP}"
+else
+    echo_error "ERROR: ${_BLKDEV} is not a disk and not the name of an .img file. Exiting ..."
+    exit 1
+fi
+_ROOTDEV=$(image_partdev "${_DISK}" "${_BOARD_ROOTPART}")
+_BOOTDEV=$(image_partdev "${_DISK}" "${_BOARD_BOOTPART}")
+
+
+# Partitions: same table, but root is made as large as possible ------------
+echo_debug "Partitioning ${_DISK} ..."
+sfdisk --dump "${_BASEIMG}" \
+    | sed -e '/^last-lba:/d' -e "/^[^ ]*base.img${_BOARD_ROOTPART} :/s/size= *[0-9]*, //" \
+    | sfdisk --quiet --wipe always --wipe-partitions always "${_DISK}"
+image_settle "${_DISK}"
+
+
+# All other partitions are copied as they are: the boot loader stays intact
+# and still finds the boot filesystem by its id
+image_attach --read-only "${_BASEIMG}"
+_BASELOOP="${_IMAGE_LOOP}"
+for _PART in $(sfdisk --dump "${_BASEIMG}" | sed -n 's/^[^ ]*base.img\([0-9]*\) :.*/\1/p'); do
+    if [ "${_PART}" != "${_BOARD_ROOTPART}" ]; then
+        echo_debug "Copying partition ${_PART} ..."
+        dd if="$(image_partdev ${_BASELOOP} ${_PART})" of="$(image_partdev ${_DISK} ${_PART})" bs=4M conv=fsync status=none
+    fi
+done
+image_detach "${_BASELOOP}"
+
+
+# Root gets a new filesystem with the label fstab looks for -----------------
+echo_debug "Creating the root filesystem ..."
+case "${_BOARD_ROOTFS}" in
+    btrfs) mkfs.btrfs --quiet --force -m single -L "${_BOARD_ROOTLABEL}" "${_ROOTDEV}" ;;
+    ext4)  mkfs.ext4 -q -F -L "${_BOARD_ROOTLABEL}" "${_ROOTDEV}" ;;
+    *)
+        echo_error "ERROR: Unknown _BOARD_ROOTFS '${_BOARD_ROOTFS}'. Exiting ..."
+        exit 1
+        ;;
+esac
+# update-grub below only uses the filesystem id once udev knows it
+image_settle "${_DISK}"
+mkdir -p "${_TARGET}"
+mount -o "${_BOARD_ROOTOPTS:-defaults}" "${_ROOTDEV}" "${_TARGET}"
+
+echo_debug "Copying the root files (this may take a while) ..."
+rsync -aHAXS --numeric-ids --exclude='/boot/*' --exclude=/swap "${_BUILDDIR}/root/" "${_TARGET}/"
+
+if [ -f "${_BUILDDIR}/swapsize" ]; then
+    echo_debug "Creating the swap file ..."
+    if [ "${_BOARD_ROOTFS}" = "btrfs" ]; then
+        # no copy on write and no compression, otherwise swapon refuses it
+        btrfs subvolume create "${_TARGET}/swap" > /dev/null
+        chattr +C "${_TARGET}/swap"
+    else
+        mkdir "${_TARGET}/swap"
+    fi
+    fallocate -l "$(cat "${_BUILDDIR}/swapsize")" "${_TARGET}/swap/file.0"
+    chmod 600 "${_TARGET}/swap/file.0"
+    mkswap -L swapfile.0 "${_TARGET}/swap/file.0" > /dev/null
+fi
+
+echo_debug "Copying the boot files ..."
+mount "${_BOOTDEV}" "${_TARGET}/boot"
+rsync -aHAXS --numeric-ids --delete --exclude=/lost+found "${_BUILDDIR}/root/boot/" "${_TARGET}/boot/"
+
+
+# The new root filesystem has a new id, so the boot loader has to know ------
+echo_debug "Updating the boot loader ..."
+image_chroot_mount "${_TARGET}"
+case "${_BOARD_BOOTLOADER}" in
+    grub)
+        chroot_execute update-grub
+        _ROOTUUID=$(blkid -s UUID -o value "${_ROOTDEV}")
+        grep -q "root=UUID=${_ROOTUUID}" "${_TARGET}/boot/grub/grub.cfg" || {
+            echo_error "ERROR: grub.cfg does not use the new root filesystem. Exiting ..."
+            exit 1
+        }
+        ;;
+    *)
+        echo_error "ERROR: Unknown _BOARD_BOOTLOADER '${_BOARD_BOOTLOADER}'. Exiting ..."
+        exit 1
+        ;;
+esac
+image_chroot_umount
+
+
+echo_debug "Writing everything to the disk ..."
+umount "${_TARGET}/boot"
+umount "${_TARGET}"
+rmdir "${_TARGET}"
+sync
+if [ "${_DISK}" != "${_BLKDEV}" ]; then
+    image_detach "${_DISK}"
+fi
+echo_info "Done: ${_BLKDEV} is ready to boot."

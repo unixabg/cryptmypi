@@ -1,0 +1,28 @@
+#!/bin/bash
+set -e
+
+
+# The build directory is deleted for a rebuild and the chroot has /dev of this
+# machine mounted in it, so never continue with leftovers from another run.
+if [ -n "$(image_mounts)" ]; then
+    echo_error "ERROR: There are still mounts below ${_BUILDDIR}:"
+    image_mounts
+    echo_error "Unmount them first. Exiting ..."
+    exit 1
+fi
+
+
+for _TOOL in losetup partprobe sfdisk rsync xz wget lsblk mkfs.${_BOARD_ROOTFS}; do
+    command -v ${_TOOL} > /dev/null || {
+        echo_error "ERROR: '${_TOOL}' was not found. On Debian based systems install the tools with:"
+        echo_error "  apt install fdisk parted rsync xz-utils wget btrfs-progs"
+        exit 1
+    }
+done
+
+
+# Programs of the image are run in a chroot
+if [ "$(uname -m)" != "${_BOARD_ARCH}" ]; then
+    echo_error "ERROR: ${_BOARD} images need a ${_BOARD_ARCH} machine, this is $(uname -m). Exiting ..."
+    exit 1
+fi

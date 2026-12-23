@@ -1,0 +1,21 @@
+#!/bin/bash
+set -e
+
+
+image_chroot_mount "${_BUILDDIR}/root"
+
+# Not written as "function_exists && { ... }", which would ignore errors in the
+# recipe
+if function_exists "recipe_hooks"; then
+    echo_info "--- Recipe:"
+    function_summary recipe_hooks
+    recipe_hooks
+else
+    echo_warn "SKIPPING: no function 'recipe_hooks' in cryptmypi.conf, the image is not changed."
+fi
+
+image_chroot_umount
+
+
+# The write stage only uses a build which got this far
+touch "${_BUILDDIR}/recipe-done"
