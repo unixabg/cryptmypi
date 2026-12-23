@@ -2,8 +2,8 @@
 set -e
 
 
-# base.img stays in the build directory: the write stage copies the partition
-# table and all partitions except root from it.
+# base.img stays in the build directory: the write stage needs its partition
+# table.
 echo_debug "Extracting ${_IMAGENAME} ..."
 case "${_IMAGENAME}" in
     *.img.xz) xz --decompress --stdout "${_IMAGEDIR}/${_IMAGENAME}" > "${_BUILDDIR}/base.img" ;;
@@ -32,6 +32,13 @@ umount "${_BUILDDIR}/mount"
 echo_debug "Copying the boot files ..."
 mount -o ro "$(image_partdev ${_IMAGE_LOOP} ${_BOARD_BOOTPART})" "${_BUILDDIR}/mount"
 rsync -aHAXS --numeric-ids --exclude=/lost+found "${_BUILDDIR}/mount/" "${_BUILDDIR}/root/boot/"
+umount "${_BUILDDIR}/mount"
+
+
+echo_debug "Copying the EFI files ..."
+mount -o ro "$(image_partdev ${_IMAGE_LOOP} ${_BOARD_EFIPART})" "${_BUILDDIR}/mount"
+mkdir -p "${_BUILDDIR}/root/boot/efi"
+rsync -rt "${_BUILDDIR}/mount/" "${_BUILDDIR}/root/boot/efi/"
 umount "${_BUILDDIR}/mount"
 
 

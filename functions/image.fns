@@ -54,6 +54,20 @@ image_chroot_umount(){
 }
 
 
+# Makes an fstab entry use a filesystem id: <fstab> <mount point> <uuid>
+image_fstab_uuid(){
+    awk -v dir="$2" -v uuid="$3" '
+        $1 !~ /^#/ && $2 == dir { $1 = "UUID=" uuid; found = 1 }
+        { print }
+        END { exit !found }' "$1" > "$1.new" || {
+        echo_error "ERROR: No entry for $2 in $1. Exiting ..."
+        exit 1
+    }
+    cat "$1.new" > "$1"
+    rm "$1.new"
+}
+
+
 # Lists everything mounted below the build directory, last mounted first
 image_mounts(){
     awk -v dir="${_BUILDDIR}/" 'index($2, dir) == 1 { print $2 }' /proc/mounts | tac

@@ -12,10 +12,10 @@ if [ -n "$(image_mounts)" ]; then
 fi
 
 
-for _TOOL in losetup partprobe sfdisk rsync xz wget lsblk mkfs.${_BOARD_ROOTFS}; do
+for _TOOL in losetup partprobe sfdisk rsync xz wget lsblk blkid mkfs.vfat mkfs.${_BOARD_BOOTFS} mkfs.${_BOARD_ROOTFS}; do
     command -v ${_TOOL} > /dev/null || {
         echo_error "ERROR: '${_TOOL}' was not found. On Debian based systems install the tools with:"
-        echo_error "  apt install fdisk parted rsync xz-utils wget btrfs-progs"
+        echo_error "  apt install fdisk parted rsync xz-utils wget btrfs-progs dosfstools e2fsprogs"
         exit 1
     }
 done

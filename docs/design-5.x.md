@@ -32,8 +32,8 @@ sudo ./cryptmypi.sh --device /dev/sdX examples/chromebook_x86_uefi-basic
 
 | Partition | Contents |
 |---|---|
-| 1 EFI | the same as in the velvet-os image |
-| 2 /boot | the same, only grub.cfg is updated |
+| 1 EFI | grub, installed for this device |
+| 2 /boot | kernel and initramfs of the velvet-os image, new grub.cfg |
 | 3 root | new btrfs filesystem as large as the stick allows, with the hostname from the recipe |
 
 Put the stick in the Chromebook and it boots to the velvet-os desktop, with the
@@ -88,8 +88,8 @@ imagebuilder. They could later be added to the published manifest.
 
 ## Writing an encrypted device
 
-1. Copy the partition table and all partitions except root as they are. This
-   keeps the boot loader and the filesystem ids it looks for.
+1. Use the partition table of the image, with new partition ids. Create new
+   filesystems for EFI and boot and copy their files.
 2. Grow the root partition to the size of the device.
 3. Create LUKS on it, make a new filesystem inside and copy the root files.
 4. Update crypttab, fstab, and the kernel command line. Refer to the encrypted
@@ -102,6 +102,10 @@ they come later.
 
 ## Rules
 
+- **Every written device is unique.** Partitions and filesystems get new ids,
+  fstab uses them, and grub is installed on the device. Copies of an image all
+  have the same ids and labels, so a machine with two of them, such as an
+  internal drive and a USB stick, could boot with parts of the wrong one.
 - **Encryption is created on the target device.** An encrypted image that is
   copied to many machines would give all of them the same master key.
 - **No secrets in recipes or published images.** Passphrases are asked for.

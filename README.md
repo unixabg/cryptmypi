@@ -7,7 +7,8 @@
 > Working so far: `examples/chromebook_x86_uefi-basic` writes a velvet-os image
 > for x86 Chromebooks with its own hostname to a USB stick. Set `_IMAGEURL` and
 > `_IMAGESHA` in its `cryptmypi.conf` first. It has to run as root on an x86_64
-> Debian system with `fdisk parted rsync xz-utils wget btrfs-progs cryptsetup`.
+> Debian system, for example velvet-os itself, with `fdisk parted rsync xz-utils
+> wget btrfs-progs dosfstools e2fsprogs cryptsetup`.
 
 Assists in the full setup of [encrypted] Raspberry Pis. Able to maintain multiple setup configurations, for multiple usages, offers a multitude of modular configurations hooks providing out-of-the-box optional features for initramfs (while the system in encrypted) and the actual system (after boot).
 

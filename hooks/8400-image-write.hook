@@ -45,31 +45,29 @@ else
 fi
 _ROOTDEV=$(image_partdev "${_DISK}" "${_BOARD_ROOTPART}")
 _BOOTDEV=$(image_partdev "${_DISK}" "${_BOARD_BOOTPART}")
+_EFIDEV=$(image_partdev "${_DISK}" "${_BOARD_EFIPART}")
 
 
-# Partitions: same table, but root is made as large as possible ------------
+# Partitions: same table with new ids, root is made as large as possible -----
 echo_debug "Partitioning ${_DISK} ..."
 sfdisk --dump "${_BASEIMG}" \
-    | sed -e '/^last-lba:/d' -e "/^[^ ]*base.img${_BOARD_ROOTPART} :/s/size= *[0-9]*, //" \
+    | sed -e '/^last-lba:/d' -e '/^label-id:/d' -e 's/, uuid=[^,]*//' -e "/^[^ ]*base.img${_BOARD_ROOTPART} :/s/size= *[0-9]*, //" \
     | sfdisk --quiet --wipe always --wipe-partitions always "${_DISK}"
 image_settle "${_DISK}"
 
 
-# All other partitions are copied as they are: the boot loader stays intact
-# and still finds the boot filesystem by its id
-image_attach --read-only "${_BASEIMG}"
-_BASELOOP="${_IMAGE_LOOP}"
-for _PART in $(sfdisk --dump "${_BASEIMG}" | sed -n 's/^[^ ]*base.img\([0-9]*\) :.*/\1/p'); do
-    if [ "${_PART}" != "${_BOARD_ROOTPART}" ]; then
-        echo_debug "Copying partition ${_PART} ..."
-        dd if="$(image_partdev ${_BASELOOP} ${_PART})" of="$(image_partdev ${_DISK} ${_PART})" bs=4M conv=fsync status=none
-    fi
-done
-image_detach "${_BASELOOP}"
-
-
-# Root gets a new filesystem with the label fstab looks for -----------------
-echo_debug "Creating the root filesystem ..."
+# All filesystems are new and get their own ids. Copies of an image would all
+# have the same ones, and a machine with two of them (internal drive and USB
+# stick) could mix them up. ------------------------------------------------
+echo_debug "Creating the filesystems ..."
+mkfs.vfat -F 32 -n "${_BOARD_EFILABEL}" "${_EFIDEV}" > /dev/null
+case "${_BOARD_BOOTFS}" in
+    ext4)  mkfs.ext4 -q -F -O ^has_journal -m 0 -L "${_BOARD_BOOTLABEL}" "${_BOOTDEV}" ;;
+    *)
+        echo_error "ERROR: Unknown _BOARD_BOOTFS '${_BOARD_BOOTFS}'. Exiting ..."
+        exit 1
+        ;;
+esac
 case "${_BOARD_ROOTFS}" in
     btrfs) mkfs.btrfs --quiet --force -m single -L "${_BOARD_ROOTLABEL}" "${_ROOTDEV}" ;;
     ext4)  mkfs.ext4 -q -F -L "${_BOARD_ROOTLABEL}" "${_ROOTDEV}" ;;
@@ -78,8 +76,13 @@ case "${_BOARD_ROOTFS}" in
         exit 1
         ;;
 esac
-# update-grub below only uses the filesystem id once udev knows it
+# grub only uses a filesystem id once udev knows it
 image_settle "${_DISK}"
+_EFIUUID=$(blkid -p -s UUID -o value "${_EFIDEV}")
+_BOOTUUID=$(blkid -p -s UUID -o value "${_BOOTDEV}")
+_ROOTUUID=$(blkid -p -s UUID -o value "${_ROOTDEV}")
+
+
 mkdir -p "${_TARGET}"
 mount -o "${_BOARD_ROOTOPTS:-defaults}" "${_ROOTDEV}" "${_TARGET}"
 
@@ -102,18 +105,30 @@ fi
 
 echo_debug "Copying the boot files ..."
 mount "${_BOOTDEV}" "${_TARGET}/boot"
-rsync -aHAXS --numeric-ids --delete --exclude=/lost+found "${_BUILDDIR}/root/boot/" "${_TARGET}/boot/"
+mkdir "${_TARGET}/boot/efi"
+mount "${_EFIDEV}" "${_TARGET}/boot/efi"
+rsync -aHAXS --numeric-ids --exclude='/efi' "${_BUILDDIR}/root/boot/" "${_TARGET}/boot/"
+rsync -rt "${_BUILDDIR}/root/boot/efi/" "${_TARGET}/boot/efi/"
 
 
-# The new root filesystem has a new id, so the boot loader has to know ------
-echo_debug "Updating the boot loader ..."
+# Use the new ids ------------------------------------------------------------
+echo_debug "Updating fstab ..."
+image_fstab_uuid "${_TARGET}/etc/fstab" / "${_ROOTUUID}"
+image_fstab_uuid "${_TARGET}/etc/fstab" /boot "${_BOOTUUID}"
+image_fstab_uuid "${_TARGET}/etc/fstab" /boot/efi "${_EFIUUID}"
+
+echo_debug "Installing the boot loader ..."
 image_chroot_mount "${_TARGET}"
 case "${_BOARD_BOOTLOADER}" in
-    grub)
+    grub-efi)
+        # --no-nvram: do not change the boot entries of the machine this runs on
+        chroot_execute grub-install --target="${_BOARD_GRUBTARGET}" --efi-directory=/boot/efi --boot-directory=/boot --no-nvram
+        # The place where the firmware looks without a boot entry
+        mkdir -p "${_TARGET}/boot/efi/EFI/BOOT"
+        cp "${_TARGET}/boot/efi/EFI/debian/${_BOARD_GRUBFILE}" "${_TARGET}/boot/efi/EFI/BOOT/${_BOARD_EFIFALLBACK}"
         chroot_execute update-grub
-        _ROOTUUID=$(blkid -s UUID -o value "${_ROOTDEV}")
-        grep -q "root=UUID=${_ROOTUUID}" "${_TARGET}/boot/grub/grub.cfg" || {
-            echo_error "ERROR: grub.cfg does not use the new root filesystem. Exiting ..."
+        grep -rq "${_BOOTUUID}" "${_TARGET}/boot/efi/EFI" && grep -q "root=UUID=${_ROOTUUID}" "${_TARGET}/boot/grub/grub.cfg" || {
+            echo_error "ERROR: grub does not use the new filesystem ids. Exiting ..."
             exit 1
         }
         ;;
@@ -126,6 +141,7 @@ image_chroot_umount
 
 
 echo_debug "Writing everything to the disk ..."
+umount "${_TARGET}/boot/efi"
 umount "${_TARGET}/boot"
 umount "${_TARGET}"
 rmdir "${_TARGET}"
