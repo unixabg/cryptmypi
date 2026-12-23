@@ -46,8 +46,8 @@ web page, an encrypted laptop asks for a passphrase first.
 
 - `boards/<board>.conf`: the hardware facts, one file for each kind of image
 - `examples/<board>-<purpose>/cryptmypi.conf`: the recipe
-- `hooks/recipe-*.hook`: the hooks which recipes can use
-- `hooks/[0-9]*.hook`: the stages
+- `hooks/NNNN-recipe-<name>.hook`: the hooks which recipes can use
+- the other files in `hooks/`: the stages
 - `functions/image.fns`: helper functions for the stages
 - `hooks/to-port/`: hooks of 4.x which are not ported yet
 
@@ -103,6 +103,19 @@ ARM Chromebooks also need their kernel partition repacked after step 5. The
 board chromebook_kukui does this with `vtbuild` of velvet-tools, which is part of
 the image. `vtbuild` looks for a label on root first and uses it for every later
 kernel, so the filesystems have no labels.
+
+## Order of the hooks
+
+All hooks have a number, and the numbers show the order in which they run. The
+recipe hooks use 3000 to 4999: after `2200-stage1-recipe` starts the recipe and
+before `5000-stage2-write`.
+
+- `_RECIPE` in `cryptmypi.conf` says which recipe hooks to use. How they are
+  listed does not matter.
+- To change the order for all recipes, give the file another number. Leave gaps
+  between the numbers for new hooks.
+- To change the order in one recipe, use the function `recipe_hooks` instead of
+  `_RECIPE`. It runs exactly as it is written.
 
 ## Rules
 

@@ -272,6 +272,7 @@ done
 # Validate All Preconditions
 ############################
 myhooks preconditions
+recipe_show
 
 
 ############################

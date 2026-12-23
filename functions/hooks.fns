@@ -1,11 +1,15 @@
 myhooks(){
     local _HOOK=''
+    local _HOOKS=''
     local _FOUND=false
     if [ ! -z "${1}" ]; then
         _HOOKOP="${1}"
         echo ""
         echo_info "Attempting to run ${_HOOKOP} hooks ..."
-        for _HOOK in ${_BASEDIR}/hooks/????-${_HOOKOP}-*.hook ${_BASEDIR}/hooks/${_HOOKOP}.hook
+        # The hook with exactly this name, otherwise all hooks of the group
+        _HOOKS=$(ls ${_BASEDIR}/hooks/????-${_HOOKOP}.hook 2> /dev/null) \
+            || _HOOKS=$(ls ${_BASEDIR}/hooks/????-${_HOOKOP}-*.hook 2> /dev/null) || true
+        for _HOOK in ${_HOOKS}
         do
             if [ -e ${_HOOK} ]; then
                 _FOUND=true
@@ -24,5 +28,56 @@ myhooks(){
     else
         echo_error "Hook operations not specified! Stopping here."
         exit 1
+    fi
+}
+
+
+# Sets _RECIPEHOOKS to the hooks of _RECIPE in the order of their numbers, which
+# is not the order in which _RECIPE lists them
+recipe_order(){
+    local _NAME _FILES
+    _RECIPEHOOKS=""
+    for _NAME in ${_RECIPE}; do
+        _FILES=$(cd "${_BASEDIR}/hooks" && ls | grep -E "^[0-9]{4}-recipe-${_NAME}[.]hook$" || true)
+        if [ "$(echo "${_FILES}" | wc -w)" != "1" ]; then
+            echo_error "ERROR: _RECIPE has '${_NAME}', which needs exactly one file"
+            echo_error "hooks/NNNN-recipe-${_NAME}.hook. Found: ${_FILES:-none}. Exiting ..."
+            exit 1
+        fi
+        _RECIPEHOOKS="${_RECIPEHOOKS} ${_FILES}"
+    done
+    _RECIPEHOOKS=$(echo ${_RECIPEHOOKS} | tr ' ' '\n' | sort -u)
+}
+
+
+# Checks the recipe and shows what will run, before anything slow is started
+recipe_show(){
+    if function_exists "recipe_hooks"; then
+        if [ -n "${_RECIPE}" ]; then
+            echo_error "ERROR: Use _RECIPE or the function recipe_hooks in cryptmypi.conf, not both. Exiting ..."
+            exit 1
+        fi
+        echo_info "Recipe, in the order of the function recipe_hooks:"
+        function_summary recipe_hooks
+    elif [ -n "${_RECIPE}" ]; then
+        recipe_order
+        echo_info "Recipe, in the order of the hook numbers:"
+        echo "${_RECIPEHOOKS}" | sed 's/^/    /'
+    else
+        echo_warn "The recipe is empty, only the image will be written."
+    fi
+}
+
+
+recipe_run(){
+    local _FILE
+    if function_exists "recipe_hooks"; then
+        recipe_hooks
+    else
+        recipe_order
+        for _FILE in ${_RECIPEHOOKS}; do
+            _FILE="${_FILE#????-}"
+            myhooks "${_FILE%.hook}"
+        done
     fi
 }

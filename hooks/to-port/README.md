@@ -7,7 +7,8 @@ Raspberry Pi are in the `master` branch.
 
 To port a hook:
 
-1. Move it to `hooks/` and name it `recipe-<name>.hook`.
+1. Move it to `hooks/` and name it `NNNN-recipe-<name>.hook`. The number decides
+   when it runs, see [docs/design-5.x.md](../../docs/design-5.x.md).
 2. Replace what only works on a Raspberry Pi, such as `cmdline.txt`,
    `config.txt`, `/dev/mmcblk0p2` and the Broadcom wifi firmware.
 3. Follow the rules in [docs/design-5.x.md](../../docs/design-5.x.md), for

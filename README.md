@@ -70,8 +70,8 @@ choose the passphrase when the disk is written, and type it at every start.
   it boots.
 - `examples/` has the recipes. A recipe names a board and an image, and lists
   the hooks to run in the unpacked image.
-- `hooks/recipe-*.hook` are the hooks for recipes: `recipe-hostname` and
-  `recipe-encrypt`.
+- `hooks/NNNN-recipe-<name>.hook` are the hooks for recipes: `hostname` and
+  `encrypt`. They run in the order of their numbers.
 - `hooks/to-port/` has the hooks of 4.x which are still to be moved to 5.x.
 
 The plan is in [docs/design-5.x.md](docs/design-5.x.md).
