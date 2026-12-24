@@ -56,7 +56,7 @@ web page, an encrypted laptop asks for a passphrase first.
 - [velvet-os/imagebuilder](https://github.com/velvet-os/imagebuilder) builds
   the images and supports the hardware.
 - [chromebook-image-builder](https://github.com/unixabg/chromebook-image-builder)
-  runs it in GitHub Actions and publishes images, checksums and manifests.
+  runs it in GitHub Actions and publishes images, checksums, and manifests.
 - cryptmypi downloads an image and applies a recipe.
 
 cryptmypi uses the images unchanged and does not fork the imagebuilder.
@@ -93,7 +93,7 @@ imagebuilder. They could later be added to the published manifest.
 1. Use the partition table of the image, with new partition ids. Create new
    filesystems for EFI and boot and copy their files.
 2. Grow the root partition to the size of the device.
-3. Create LUKS on it, make a new filesystem inside and copy the root files.
+3. Create LUKS on it, make a new filesystem inside, and copy the root files.
 4. Update crypttab, fstab, and the kernel command line. Refer to the encrypted
    partition by UUID, not by label: a USB stick and the internal drive can
    have the same labels.

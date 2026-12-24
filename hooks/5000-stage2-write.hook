@@ -162,7 +162,7 @@ case "${_BOARD_BOOTLOADER}" in
         }
         ;;
     chromeos)
-        # vtbuild of velvet-tools packs the kernel, the initramfs and the kernel
+        # vtbuild of velvet-tools packs the kernel, the initramfs, and the kernel
         # command line. It does not always fail with an error code, so remove
         # the old file and check the new one.
         _KERNEL=$(ls "${_TARGET}/boot" | sed -n 's/^Image-//p' | sort -V | tail -n 1)

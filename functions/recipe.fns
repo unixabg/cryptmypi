@@ -20,13 +20,13 @@ recipe_setting_error(){
 
 recipe_check_user(){
     [[ "${_USERNAME}" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] \
-        || recipe_setting_error "_USERNAME needs small letters, digits, - and _ only, and a letter first."
+        || recipe_setting_error "_USERNAME needs small letters, digits, -, and _ only, and a letter first."
     [ -n "${_USERPASSWD}" ] \
         || recipe_setting_error "_USERPASSWD is empty, but the recipe uses the hook 'user'."
     [ "${#_USERPASSWD}" -ge 8 ] && [ "${_USERPASSWD}" != "changeme" ] \
         || recipe_setting_error "_USERPASSWD needs at least 8 characters, and not 'changeme'."
     [[ "${_USERPASSWD}" != *[!\ -~]* ]] \
-        || recipe_setting_error "_USERPASSWD can only have letters without accents, digits, spaces and common symbols."
+        || recipe_setting_error "_USERPASSWD can only have letters without accents, digits, spaces, and common symbols."
 }
 
 
@@ -36,7 +36,7 @@ recipe_check_ssh(){
     _SSH_KEYLINE=""
     case "${_SSH}" in
         password|keys|off) ;;
-        *) recipe_setting_error "_SSH is \"${_SSH}\", but it has to be password, keys or off." ;;
+        *) recipe_setting_error "_SSH is \"${_SSH}\", but it has to be password, keys, or off." ;;
     esac
     if [ -n "${_SSH_PUBKEY}" ]; then
         # With sudo ~ would be the home directory of root

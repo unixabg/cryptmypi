@@ -11,7 +11,7 @@ if [ -z "${_UUID}" ]; then
 fi
 
 echo "This changes the passphrase you type when the computer starts."
-echo "Use only letters without accents, digits, spaces and common symbols."
+echo "Use only letters without accents, digits, spaces, and common symbols."
 echo "If you forget the new one, your files cannot be recovered."
 echo ""
 cryptsetup luksChangeKey --pbkdf-memory 524288 "/dev/disk/by-uuid/${_UUID}"

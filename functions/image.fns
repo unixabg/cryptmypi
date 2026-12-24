@@ -59,7 +59,7 @@ image_copy_boot(){
     local _TYPE="$1" _FROM="$2" _TO="$3"
     shift 3
     if [ "${_TYPE}" = "vfat" ]; then
-        # vfat has no owners, permissions or links
+        # vfat has no owners, permissions, or links
         rsync -rt "$@" "${_FROM}/" "${_TO}/"
     else
         rsync -aHAXS --numeric-ids "$@" "${_FROM}/" "${_TO}/"
@@ -81,7 +81,7 @@ image_ask_passphrase(){
         fi
         # Other characters may not be on the keyboard layout used at start
         if [[ "${_PASSPHRASE}" == *[!\ -~]* ]]; then
-            echo_warn "Use only letters without accents, digits, spaces and common symbols."
+            echo_warn "Use only letters without accents, digits, spaces, and common symbols."
             continue
         fi
         read -rs -p "Again:      " _AGAIN; echo ""

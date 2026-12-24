@@ -35,7 +35,7 @@ sudo apt install fdisk parted rsync xz-utils wget btrfs-progs dosfstools e2fspro
    cp -r examples/chromebook_x86_uefi-basic personal/basic
    ```
 
-2. Set `_IMAGEURL`, `_IMAGESHA`, `_HOSTNAME`, `_USERNAME` and `_USERPASSWD` in
+2. Set `_IMAGEURL`, `_IMAGESHA`, `_HOSTNAME`, `_USERNAME`, and `_USERPASSWD` in
    `personal/basic/cryptmypi.conf`.
 
 3. Find the name of the target disk with `lsblk` and write to it.
@@ -81,7 +81,7 @@ recipe once you do not need it anymore.
 
 ## How it works
 
-- `boards/` has the facts about the hardware: partitions, filesystems and how
+- `boards/` has the facts about the hardware: partitions, filesystems, and how
   it boots.
 - `examples/` has the recipes. A recipe names a board and an image, and lists
   the hooks to run in the unpacked image.
