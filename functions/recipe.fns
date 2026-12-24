@@ -54,6 +54,56 @@ recipe_check_ssh(){
 }
 
 
+# Files of the Debian package cryptsetup-nuke-password
+_NUKE_HASH="/etc/cryptsetup-nuke-password/password_hash"
+_NUKE_CRYPT="/usr/lib/cryptsetup-nuke-password/crypt"
+
+
+recipe_check_nuke(){
+    recipe_uses "encrypt" \
+        || recipe_setting_error "The recipe uses the hook 'nuke', but not 'encrypt'."
+    [ "${#_LUKSNUKEPASSWD}" -ge 8 ] \
+        || recipe_setting_error "_LUKSNUKEPASSWD needs at least 8 characters."
+    [[ "${_LUKSNUKEPASSWD}" != *[!\ -~]* ]] \
+        || recipe_setting_error "_LUKSNUKEPASSWD can only have letters without accents, digits, spaces, and common symbols."
+    # Easily typed at the wrong prompt
+    [ "${_LUKSNUKEPASSWD}" != "${_USERPASSWD}" ] \
+        || recipe_setting_error "_LUKSNUKEPASSWD is the same as _USERPASSWD. One mistake would erase the disk."
+}
+
+
+# True if a system has this nuke password: nuke_matches <root directory> <password>
+nuke_matches(){
+    [ -s "$1${_NUKE_HASH}" ] || return 1
+    printf '%s' "$2" | chroot "$1" "${_NUKE_CRYPT}" --check "$(cat "$1${_NUKE_HASH}")"
+}
+
+
+# Installs packages which add something to the initramfs. It is not created now,
+# but when writing: on Chromebooks with a kernel partition a new initramfs would
+# also be written to the disk of the machine this runs on.
+recipe_install_boot(){
+    local _CONF="${CHROOTDIR}/etc/initramfs-tools/update-initramfs.conf"
+    local _DNS="${CHROOTDIR}/etc/resolv.conf"
+    mv "${_CONF}" "${_CONF}.cryptmypi"
+    echo "update_initramfs=no" > "${_CONF}"
+    # The image may have none, or a link to a file which only exists once it runs
+    if [ -e "${_DNS}" ] || [ -L "${_DNS}" ]; then
+        mv "${_DNS}" "${_DNS}.cryptmypi"
+    fi
+    cp -L /etc/resolv.conf "${_DNS}"
+
+    chroot_execute apt-get update
+    ( export DEBIAN_FRONTEND=noninteractive; chroot_pkginstall "$@" )
+
+    rm "${_DNS}"
+    if [ -e "${_DNS}.cryptmypi" ] || [ -L "${_DNS}.cryptmypi" ]; then
+        mv "${_DNS}.cryptmypi" "${_DNS}"
+    fi
+    mv "${_CONF}.cryptmypi" "${_CONF}"
+}
+
+
 # Name of the user which came with the image, or what it was renamed to
 recipe_user(){
     awk -F: '$3 == 1000 { print $1 }' "${CHROOTDIR}/etc/passwd"

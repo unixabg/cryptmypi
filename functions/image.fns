@@ -84,6 +84,11 @@ image_ask_passphrase(){
             echo_warn "Use only letters without accents, digits, spaces, and common symbols."
             continue
         fi
+        # With the same one the first start would erase the disk
+        if nuke_matches "${_BUILDDIR}/root" "${_PASSPHRASE}"; then
+            echo_warn "This is the nuke password. Choose another passphrase."
+            continue
+        fi
         read -rs -p "Again:      " _AGAIN; echo ""
         [ "${_PASSPHRASE}" != "${_AGAIN}" ] || return 0
         echo_warn "The passphrases are not the same."

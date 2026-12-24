@@ -137,6 +137,17 @@ if [ -f "${_BUILDDIR}/encrypt" ]; then
             echo_error "ERROR: The initramfs of ${_KERNEL} cannot open the encrypted disk. Exiting ..."
             exit 1
         }
+        if [ -s "${_TARGET}${_NUKE_HASH}" ]; then
+            _FILES=$(chroot_execute lsinitramfs "/boot/initrd.img-${_KERNEL}")
+            for _FILE in /askpass.cryptsetup "${_NUKE_HASH}" "${_NUKE_CRYPT}"; do
+                # The list has no / at the beginning of a path
+                echo "${_FILES}" | grep "${_FILE#/}$" > /dev/null || {
+                    echo_error "ERROR: The initramfs of ${_KERNEL} has no ${_FILE}, the nuke"
+                    echo_error "password would not work. Exiting ..."
+                    exit 1
+                }
+            done
+        fi
     done
 fi
 

@@ -1,0 +1,69 @@
+#!/bin/bash
+# Changes or removes the nuke password. Installed by recipe-nuke.
+set -e
+
+[ "$(id -u)" = "0" ] || exec sudo "$0" "$@"
+
+_UUID=$(sed -n 's/^luks-[^ ]* UUID=\([^ ]*\) .*/\1/p' /etc/crypttab | head -n 1)
+if [ -z "${_UUID}" ]; then
+    echo "There is no encrypted disk in /etc/crypttab."
+    exit 1
+fi
+_HASH="/etc/cryptsetup-nuke-password/password_hash"
+
+# The prompt at the start has its own copy of the nuke password
+update_prompt(){
+    if command -v vtbuild > /dev/null; then
+        # Chromebooks with a kernel partition only start the newest kernel, and
+        # with "-k all" an older one could be written there
+        update-initramfs -u
+    else
+        update-initramfs -u -k all
+    fi
+}
+
+case "$1" in
+    "") ;;
+    --remove)
+        rm -f "${_HASH}"
+        update_prompt
+        echo ""
+        echo "Done. There is no nuke password anymore."
+        exit 0
+        ;;
+    *)
+        echo "Usage: cryptmypi-nuke [--remove]"
+        exit 1
+        ;;
+esac
+
+echo "The nuke password ERASES this computer: if you type it instead of the disk"
+echo "passphrase when the computer starts, your files are lost for good."
+echo "Do not use a password you have for anything else, also not for your login."
+echo ""
+
+while true; do
+    read -rs -p "New nuke password: " _NEW; echo ""
+    if [ "${#_NEW}" -lt 8 ]; then
+        echo "Use at least 8 characters."
+        continue
+    fi
+    if [[ "${_NEW}" == *[!\ -~]* ]]; then
+        echo "Use only letters without accents, digits, spaces, and common symbols."
+        continue
+    fi
+    if printf '%s' "${_NEW}" | cryptsetup open --test-passphrase --key-file - \
+        "/dev/disk/by-uuid/${_UUID}" 2> /dev/null; then
+        echo "This is the passphrase of the disk. Choose another nuke password."
+        continue
+    fi
+    read -rs -p "Again: " _AGAIN; echo ""
+    [ "${_NEW}" != "${_AGAIN}" ] || break
+    echo "The passwords are not the same."
+done
+
+( umask 077; printf '%s' "${_NEW}" | /usr/lib/cryptsetup-nuke-password/crypt --generate > "${_HASH}.new" )
+mv "${_HASH}.new" "${_HASH}"
+update_prompt
+echo ""
+echo "Done. The nuke password is changed."

@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # Changes the passphrase of the encrypted disk. Installed by recipe-encrypt.
 set -e
 
@@ -9,11 +9,41 @@ if [ -z "${_UUID}" ]; then
     echo "There is no encrypted disk in /etc/crypttab."
     exit 1
 fi
+_DISK="/dev/disk/by-uuid/${_UUID}"
+_HASH="/etc/cryptsetup-nuke-password/password_hash"
 
 echo "This changes the passphrase you type when the computer starts."
 echo "Use only letters without accents, digits, spaces, and common symbols."
 echo "If you forget the new one, your files cannot be recovered."
 echo ""
-cryptsetup luksChangeKey --pbkdf-memory 524288 "/dev/disk/by-uuid/${_UUID}"
+
+while true; do
+    read -rs -p "Passphrase you use now: " _OLD; echo ""
+    printf '%s' "${_OLD}" | cryptsetup open --test-passphrase --key-file - "${_DISK}" 2> /dev/null && break
+    echo "This is not the passphrase of the disk."
+done
+while true; do
+    read -rs -p "New passphrase: " _NEW; echo ""
+    if [ "${#_NEW}" -lt 8 ]; then
+        echo "Use at least 8 characters."
+        continue
+    fi
+    if [[ "${_NEW}" == *[!\ -~]* ]]; then
+        echo "Use only letters without accents, digits, spaces, and common symbols."
+        continue
+    fi
+    # With the same one the next start would erase the disk
+    if [ -s "${_HASH}" ] && printf '%s' "${_NEW}" \
+        | /usr/lib/cryptsetup-nuke-password/crypt --check "$(cat "${_HASH}")"; then
+        echo "This is the nuke password. Choose another passphrase."
+        continue
+    fi
+    read -rs -p "Again: " _AGAIN; echo ""
+    [ "${_NEW}" != "${_AGAIN}" ] || break
+    echo "The passphrases are not the same."
+done
+
+cryptsetup luksChangeKey --batch-mode --pbkdf-memory 524288 \
+    --key-file <(printf '%s' "${_OLD}") "${_DISK}" <(printf '%s' "${_NEW}")
 echo ""
 echo "Done. Use the new passphrase from the next start on."

@@ -15,8 +15,7 @@ command -v cryptsetup > /dev/null || {
 
 # This makes the initramfs ask for the passphrase, velvet-os images have it
 if [ ! -e "${CHROOTDIR}/usr/share/initramfs-tools/hooks/cryptroot" ]; then
-    chroot_execute apt-get update
-    chroot_pkginstall cryptsetup-initramfs
+    recipe_install_boot cryptsetup-initramfs
 fi
 
 

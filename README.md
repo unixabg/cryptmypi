@@ -63,6 +63,22 @@ choose the passphrase when the disk is written, and type it at every start.
   copies of the file would have the same encryption key.
 - To change the passphrase later: `cryptmypi-passphrase`
 
+### Nuke password
+
+A nuke password erases the keys of the disk when it is typed instead of the
+passphrase. It looks like a wrong passphrase, but the data is gone. To use it,
+set `_LUKSNUKEPASSWD` and add `nuke` to `_RECIPE`.
+
+- **It does not ask first.** Only use it for somebody who wants it and knows
+  what it does. Keep backups somewhere else.
+- It only works at the prompt of this machine. It does nothing if somebody takes
+  out the disk or starts another system, or has already copied the disk.
+- Flash memory can keep old copies of what was erased. Somebody who also knows
+  the passphrase and has a laboratory may still find the keys.
+- A scrambled form of it is on `/boot`, where it can be read and guessed. Do not
+  use anything which is similar to another password.
+- To change or remove it later: `cryptmypi-nuke` and `cryptmypi-nuke --remove`
+
 ## Giving a machine to somebody
 
 Make a copy of the recipe for each person, with their own user name and

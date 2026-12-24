@@ -68,6 +68,12 @@ recipe_show(){
     fi
     if recipe_uses "user"; then recipe_check_user; fi
     if recipe_uses "ssh"; then recipe_check_ssh; fi
+    if recipe_uses "nuke"; then
+        recipe_check_nuke
+    elif [ -n "${_LUKSNUKEPASSWD}" ]; then
+        # Nobody should count on something which is not there
+        recipe_setting_error "_LUKSNUKEPASSWD is set, but the recipe does not use the hook 'nuke'."
+    fi
 }
 
 
