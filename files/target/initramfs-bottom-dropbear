@@ -1,0 +1,17 @@
+#!/bin/sh
+# Stops waiting for a network once the disk is unlocked. Installed by
+# recipe-dropbear.
+[ "$1" != "prereqs" ] || exit 0
+
+# Without a cable the script of dropbear is still waiting for a network now, and
+# the start would wait for it, up to a minute
+_PID=$(cat /run/dropbear.pid 2> /dev/null) || exit 0
+if [ "$(readlink -f "/proc/${_PID}/exe")" != "$(readlink -f /sbin/dropbear)" ]; then
+    kill -9 "${_PID}" 2> /dev/null
+    # It ignores a normal kill
+    for _CHILD in $(pidof ipconfig); do
+        kill -9 "${_CHILD}" 2> /dev/null
+    done
+    rm -f /run/dropbear.pid
+fi
+exit 0

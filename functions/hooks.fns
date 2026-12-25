@@ -74,6 +74,11 @@ recipe_show(){
         # Nobody should count on something which is not there
         recipe_setting_error "_LUKSNUKEPASSWD is set, but the recipe does not use the hook 'nuke'."
     fi
+    if recipe_uses "dropbear"; then
+        recipe_check_dropbear
+    elif [ -n "${_UNLOCK_PUBKEY}" ]; then
+        recipe_setting_error "_UNLOCK_PUBKEY is set, but the recipe does not use the hook 'dropbear'."
+    fi
 }
 
 

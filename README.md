@@ -79,6 +79,36 @@ set `_LUKSNUKEPASSWD` and add `nuke` to `_RECIPE`.
   use anything which is similar to another password.
 - To change or remove it later: `cryptmypi-nuke` and `cryptmypi-nuke --remove`
 
+### Unlock over the network
+
+With the hook `dropbear` the disk passphrase can also be typed from another
+computer when the machine starts. For now this needs a network cable, on a
+Chromebook with a USB network adapter.
+
+Make a key only for this, set `_UNLOCK_PUBKEY` to the `.pub` file, and add
+`dropbear` to `_RECIPE`:
+
+```
+ssh-keygen -t ed25519 -f ~/.ssh/unlock
+```
+
+After writing, cryptmypi shows the command to connect. It looks like this:
+
+```
+ssh -i ~/.ssh/unlock -p 2222 -o HostKeyAlias=NAME-unlock -o UserKnownHostsFile=personal/NAME/unlock_known_hosts root@ADDRESS
+```
+
+- The address comes from the router (DHCP), look it up there.
+- The key can only type the passphrase. The passphrase is still needed, and the
+  keyboard works as before.
+- Each disk gets its own host key. `unlock_known_hosts` has the public half of
+  the last disk that was written, so ssh can tell if another machine answers.
+- `/boot` is not encrypted. Somebody who has had the machine in their hands can
+  copy its host key, or change what asks for the passphrase. If you are not sure
+  about that, do not unlock it over the network.
+- It asks again after a mistake, as often as needed.
+- The nuke password works here too, and also **does not ask first**.
+
 ## Giving a machine to somebody
 
 Make a copy of the recipe for each person, with their own user name and
@@ -102,7 +132,7 @@ recipe once you do not need it anymore.
 - `examples/` has the recipes. A recipe names a board and an image, and lists
   the hooks to run in the unpacked image.
 - `hooks/NNNN-recipe-<name>.hook` are the hooks for recipes: `hostname`, `user`,
-  `ssh` and `encrypt`. They run in the order of their numbers.
+  `ssh`, `encrypt`, `nuke`, and `dropbear`. They run in the order of their numbers.
 - `hooks/to-port/` has the hooks of 4.x which are still to be moved to 5.x.
 
 The plan is in [docs/design-5.x.md](docs/design-5.x.md).

@@ -154,10 +154,11 @@ before `5000-stage2-write`.
 2. Kiosk recipe.
 3. Encrypted laptop recipe, passphrase at the keyboard: tested on an HP
    Chromebook 11MK G9 EE (kukui), x86 only in QEMU so far.
-   The nuke password is done too, with the package of Debian. That package
-   replaces `askpass`, and then `cryptroot-unlock` cannot find the prompt. Keep
-   this in mind for dropbear.
-4. Dropbear unlock on the local network, then phone home, over ethernet.
+   The nuke password is done too, with the package of Debian, and tested on
+   kukui.
+4. Dropbear unlock on the local network over ethernet is done. Phone home is
+   next, with its own key for each machine: it is on `/boot`, which is not
+   encrypted, so it may only open the tunnel.
 5. ARM Chromebooks: kukui is done, others can follow with their own board file.
 6. Wifi before unlock.
 7. Raspberry Pi with everything 4.x can do. Until then 5.x is not merged into

@@ -25,3 +25,4 @@ personal/
 
 # Page for the owner of the machine, with the password in it
 handover.txt
+unlock_known_hosts

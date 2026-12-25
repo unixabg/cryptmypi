@@ -1,0 +1,51 @@
+#!/bin/bash
+set -e
+
+
+# Lets somebody with the right ssh key type the disk passphrase over the network
+# when the machine starts. For now over a network cable only, not over wifi.
+
+
+recipe_check_dropbear
+
+
+echo_debug "Installing dropbear ..."
+recipe_install_boot dropbear-initramfs
+
+
+_DROPBEARDIR="${CHROOTDIR}${_DROPBEAR_DIR}"
+# The package creates host keys when it is installed. All disks written from this
+# build would have the same ones, so the write stage creates one for each disk.
+rm -f "${_DROPBEARDIR}"/dropbear_*_host_key*
+
+
+# This key can only type the passphrase: no shell, no other commands, and no
+# connections to other machines through this one.
+( umask 077; echo "command=\"/bin/cryptroot-unlock\",no-port-forwarding,no-agent-forwarding,no-X11-forwarding ${_UNLOCK_KEYLINE}" \
+    > "${_DROPBEARDIR}/authorized_keys" )
+
+
+cat > "${_DROPBEARDIR}/dropbear.conf" << EOF
+# Written by cryptmypi. After a change run: update-initramfs -u
+
+# Not port 22: this ssh server has another host key than the one of the running
+# system, and ssh would warn about it. -s: no passwords, -j -k: no forwarding,
+# -I: disconnect after 5 minutes without input
+DROPBEAR_OPTIONS="-p ${_UNLOCK_PORT} -s -j -k -I 300"
+EOF
+
+
+# For the initramfs, see the comments in the files
+install -D -m 755 "${_BASEDIR}/files/target/initramfs-hook-dropbear" \
+    "${CHROOTDIR}/etc/initramfs-tools/hooks/cryptmypi-dropbear"
+install -D -m 755 "${_BASEDIR}/files/target/initramfs-bottom-dropbear" \
+    "${CHROOTDIR}/etc/initramfs-tools/scripts/local-bottom/cryptmypi-dropbear"
+
+
+handover_section "UNLOCK OVER THE NETWORK" <<EOF
+With a network cable connected, the disk passphrase can also be typed from
+another computer when this one starts. That needs the passphrase and the ssh
+key which was set up for it:
+  ssh -p ${_UNLOCK_PORT} root@ADDRESS-OF-THIS-COMPUTER
+Typing the passphrase here still works as before.
+EOF

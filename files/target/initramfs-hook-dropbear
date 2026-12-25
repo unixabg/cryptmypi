@@ -1,0 +1,16 @@
+#!/bin/sh
+# Makes unlocking over the network work together with the nuke password.
+# Installed by recipe-dropbear.
+[ "$1" != "prereqs" ] || exit 0
+
+# cryptsetup-nuke-password puts a script in the place of askpass and renames the
+# real one. cryptroot-unlock looks for the program which asks, so it has to know
+# the new name. Without the package nothing is changed.
+_UNLOCK="${DESTDIR}/bin/cryptroot-unlock"
+if [ -e "${DESTDIR}/lib/cryptsetup/askpass.cryptsetup" ]; then
+    sed -i 's#^ASKPASS=/lib/cryptsetup/askpass$#ASKPASS=/lib/cryptsetup/askpass.cryptsetup#' "${_UNLOCK}"
+    if ! grep -q '^ASKPASS=/lib/cryptsetup/askpass.cryptsetup$' "${_UNLOCK}"; then
+        echo "ERROR: cryptroot-unlock has changed, unlocking over the network would not work" >&2
+        exit 1
+    fi
+fi

@@ -126,7 +126,14 @@ if [ -f "${_BUILDDIR}/encrypt" ]; then
     echo_debug "Updating the initramfs, so that it asks for the passphrase ..."
     # discard: lets the disk know about free space, which can also be seen from
     # outside. Good for the speed and life of flash memory.
-    echo "${_LUKSNAME} UUID=${_LUKSUUID} none luks,discard,initramfs" >> "${_TARGET}/etc/crypttab"
+    _CRYPTOPTS="luks,discard,initramfs"
+    if [ -f "${_TARGET}${_DROPBEAR_DIR}/authorized_keys" ]; then
+        # Normally it stops asking after 3 mistakes, and only a restart helps.
+        # Nobody may be there to do that.
+        _CRYPTOPTS="${_CRYPTOPTS},tries=0"
+        dropbear_hostkey "${_TARGET}"
+    fi
+    echo "${_LUKSNAME} UUID=${_LUKSUUID} none ${_CRYPTOPTS}" >> "${_TARGET}/etc/crypttab"
     for _KERNEL in $(ls "${_TARGET}/boot" | sed -n 's/^initrd.img-//p' | grep -v '[.]old$'); do
         rm "${_TARGET}/boot/initrd.img-${_KERNEL}"
         # velvet-tools: do not build and flash the kernel image yet
@@ -137,6 +144,16 @@ if [ -f "${_BUILDDIR}/encrypt" ]; then
             echo_error "ERROR: The initramfs of ${_KERNEL} cannot open the encrypted disk. Exiting ..."
             exit 1
         }
+        if [ -f "${_TARGET}${_DROPBEAR_DIR}/authorized_keys" ]; then
+            _FILES=$(chroot_execute lsinitramfs "/boot/initrd.img-${_KERNEL}")
+            for _FILE in sbin/dropbear bin/cryptroot-unlock .ssh/authorized_keys dropbear_ed25519_host_key; do
+                echo "${_FILES}" | grep "${_FILE}$" > /dev/null || {
+                    echo_error "ERROR: The initramfs of ${_KERNEL} has no ${_FILE}, unlocking"
+                    echo_error "over the network would not work. Exiting ..."
+                    exit 1
+                }
+            done
+        fi
         if [ -s "${_TARGET}${_NUKE_HASH}" ]; then
             _FILES=$(chroot_execute lsinitramfs "/boot/initrd.img-${_KERNEL}")
             for _FILE in /askpass.cryptsetup "${_NUKE_HASH}" "${_NUKE_CRYPT}"; do
@@ -212,4 +229,5 @@ if [ "${_DISK}" != "${_BLKDEV}" ]; then
     image_detach "${_DISK}"
 fi
 handover_write
+dropbear_show
 echo_info "Done: ${_BLKDEV} is ready to boot."

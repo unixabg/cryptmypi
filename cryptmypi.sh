@@ -313,6 +313,7 @@ Cryptmypi will overwrite ${_BLKDEV} with:
     - hostname: ${_HOSTNAME}
     - encrypted: $([ -f "${_BUILDDIR}/encrypt" ] && echo yes || echo no)
     - nuke password: $([ -s "${_BUILDDIR}/root${_NUKE_HASH}" ] && echo yes || echo no)
+    - unlock over the network: $([ -f "${_BUILDDIR}/root${_DROPBEAR_DIR}/authorized_keys" ] && echo yes || echo no)
 
 EOF
 
