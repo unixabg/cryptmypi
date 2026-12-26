@@ -4,8 +4,29 @@ Takes a prebuilt Linux image, changes it with a recipe, and writes it to a disk
 or USB stick which boots straight into the result. Made for giving old
 Chromebooks a second life.
 
-> **Looking for encrypted Raspberry Pis?** Use the `master` branch (4.x). 5.x
-> does not support Raspberry Pi OS yet.
+> **Setting up an encrypted Raspberry Pi?** The `master` branch (4.x) is the
+> tested way today. 5.x is starting with Chromebooks. Pi support is possible,
+> but needs more work.
+
+## Why Chromebooks?
+
+Every Chromebook has a date when Google stops updating it. The hardware often
+still works well after that, but without security updates it gets harder to use
+safely, and many are thrown away or sold for very little.
+
+[velvet-os](https://github.com/velvet-os/imagebuilder) runs a regular Debian or
+Ubuntu system on many of them, so they can get updates again. cryptmypi sets one
+up for its next owner: a user, SSH, disk encryption, and unlocking over the
+network, all from one config file.
+
+A Chromebook is also a complete computer: screen, keyboard, touchpad, battery,
+storage, and Wi-Fi in one piece. A used one often costs a lot less than a
+Raspberry Pi once you add all of that to the Pi.
+
+cryptmypi began with encrypted Raspberry Pis, and still supports them (the 5.x
+tool chain needs testing on a Pi) while adding support for Chromebooks. The goal
+is the same for both: small, affordable computers, set up the same way every
+time.
 
 ## Boards
 
