@@ -2,7 +2,8 @@
 
 Status: milestone 1 is done. A velvet-os trixie image was written to the
 internal drive of a Samsung Chromebook 4 (XE310XBA) and boots. The same works with
-a forky image on an HP Chromebook 11MK G9 EE (kukui).
+a forky image on an HP Chromebook 11MK G9 EE (kukui) and on an Edugear Chromebook
+M (veyron).
 
 ## Goal
 
@@ -153,14 +154,14 @@ before `5000-stage2-write`.
 1. Done: x86 Chromebook, trixie, a recipe that only sets the hostname.
 2. Kiosk recipe.
 3. Encrypted laptop recipe, passphrase at the keyboard: tested on an HP
-   Chromebook 11MK G9 EE (kukui) and a Samsung Chromebook 4 (x86).
-   The nuke password is done too, with the package of Debian, and tested on
-   both.
+   Chromebook 11MK G9 EE (kukui), a Samsung Chromebook 4 (x86), and an Edugear
+   Chromebook M (veyron). The nuke password is done too, with the package of
+   Debian, and tested on all three.
 4. Dropbear unlock on the local network over ethernet is done, and tested on
-   both. Phone home is next, with its own key for each machine: it is on
+   all three. Phone home is next, with its own key for each machine: it is on
    `/boot`, which is not encrypted, so it may only open the tunnel.
-5. ARM Chromebooks: kukui is done, veyron (armv7l) is written but not booted yet.
-   Others can follow with their own board file.
+5. ARM Chromebooks: kukui and veyron (armv7l) are done. Of the veyron models,
+   only the Edugear Chromebook M was tried. Others can follow with their own board file.
 6. Wifi before unlock.
 7. Raspberry Pi with everything 4.x can do. Until then 5.x is not merged into
    `master`.

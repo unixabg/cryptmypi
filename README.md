@@ -34,7 +34,7 @@ time.
 |---|---|---|
 | `chromebook_x86_uefi` | x86 Chromebooks with UEFI firmware | works, tested on a Samsung Chromebook 4 |
 | `chromebook_kukui` | ARM Chromebooks with MediaTek MT8183 | works, tested on an HP Chromebook 11MK G9 EE |
-| `chromebook_veyron` | ARM Chromebooks with Rockchip RK3288 | new, not booted yet, see [below](#veyron) |
+| `chromebook_veyron` | ARM Chromebooks with Rockchip RK3288 | works, tested on an Edugear Chromebook M, other models not tried yet, see [below](#veyron) |
 | `raspberry_pi_4` | Raspberry Pi 4B | untested |
 
 The images come from [velvet-os](https://github.com/velvet-os/imagebuilder).
