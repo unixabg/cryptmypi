@@ -5,7 +5,7 @@ or USB stick which boots straight into the result. Made for giving old
 Chromebooks a second life.
 
 > **Looking for encrypted Raspberry Pis?** Use the `master` branch (4.x). 5.x
-> does not support Raspberry Pi OS or remote unlocking yet.
+> does not support Raspberry Pi OS yet.
 
 ## Boards
 
@@ -13,6 +13,7 @@ Chromebooks a second life.
 |---|---|---|
 | `chromebook_x86_uefi` | x86 Chromebooks with UEFI firmware | works, tested on a Samsung Chromebook 4 |
 | `chromebook_kukui` | ARM Chromebooks with MediaTek MT8183 | works, tested on an HP Chromebook 11MK G9 EE |
+| `chromebook_veyron` | ARM Chromebooks with Rockchip RK3288 | new, not booted yet, see [below](#veyron) |
 | `raspberry_pi_4` | Raspberry Pi 4B | untested |
 
 The images come from [velvet-os](https://github.com/velvet-os/imagebuilder).
@@ -49,6 +50,19 @@ sudo apt install fdisk parted rsync xz-utils wget btrfs-progs dosfstools e2fspro
 
 The unpacked image stays in `personal/basic/build`. Answer `n` to "Rebuild?" to
 write it to another disk.
+
+### Veyron
+
+- **Set `_MODEL`.** The models need different boot loaders, and with the wrong
+  one the screen stays dark. The examples list them.
+- They do not boot from USB, only from an SD card or the internal drive.
+- To write to the internal drive, start the Chromebook from an SD card with
+  velvet-os and run cryptmypi there. For the boot loader of that card see
+  [chromebook-image-builder](https://github.com/unixabg/chromebook-image-builder#boot-loader-for-veyron).
+- If there is Linux on the internal drive, the boot loader starts that one, also
+  after ctrl-u. To start the SD card, press space during the countdown and type
+  `run bootcmd_mmc1`. **Keep such a card**, it is the way back in.
+- Check with `findmnt /` which one is running before you write to the other.
 
 ## Encryption
 

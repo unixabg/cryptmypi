@@ -59,10 +59,7 @@ fi
 
 # Partitions: same table with new ids, root is made as large as possible -----
 echo_debug "Partitioning ${_DISK} ..."
-sfdisk --dump "${_BASEIMG}" \
-    | sed -e '/^last-lba:/d' -e '/^label-id:/d' -e 's/, uuid=[^,]*//' -e "/^[^ ]*base.img${_BOARD_ROOTPART} :/s/size= *[0-9]*, //" \
-    | sfdisk --quiet --wipe always --wipe-partitions always "${_DISK}"
-image_settle "${_DISK}"
+image_partition "${_DISK}" "${_BASEIMG}"
 
 
 # All filesystems are new and get their own ids. Copies of an image would all
@@ -188,6 +185,17 @@ case "${_BOARD_BOOTLOADER}" in
             echo_error "ERROR: extlinux.conf does not use the new filesystem id. Exiting ..."
             exit 1
         }
+        if [ -n "${_MODEL_ENTRY}" ]; then
+            sed -i -e 's/^DEFAULT /#DEFAULT /' -e "s/^#DEFAULT ${_MODEL_ENTRY}\$/DEFAULT ${_MODEL_ENTRY}/" "${_TARGET}/boot/extlinux/extlinux.conf"
+            if [ "$(grep "^DEFAULT " "${_TARGET}/boot/extlinux/extlinux.conf")" != "DEFAULT ${_MODEL_ENTRY}" ] \
+                || ! grep -q "^LABEL ${_MODEL_ENTRY}$" "${_TARGET}/boot/extlinux/extlinux.conf"; then
+                echo_error "ERROR: extlinux.conf has no entry ${_MODEL_ENTRY}. Exiting ..."
+                exit 1
+            fi
+        fi
+        if [ -n "${_MODEL_UBOOT}" ]; then
+            image_write_kernelpart "${_TARGET}/boot/extra/${_MODEL_UBOOT}"
+        fi
         ;;
     chromeos)
         # vtbuild of velvet-tools packs the kernel, the initramfs, and the kernel
@@ -201,14 +209,7 @@ case "${_BOARD_BOOTLOADER}" in
             echo_error "ERROR: vtbuild did not create a kernel image for the new filesystem id. Exiting ..."
             exit 1
         }
-        _KERNELDEV=$(image_partdev "${_DISK}" "${_BOARD_KERNELPART}")
-        if [ "$(stat -c %s "${_KPART}")" -gt "$(blockdev --getsize64 "${_KERNELDEV}")" ]; then
-            echo_error "ERROR: The kernel image does not fit in partition ${_BOARD_KERNELPART}. Exiting ..."
-            exit 1
-        fi
-        dd if="${_KPART}" of="${_KERNELDEV}" bs=1M conv=fsync status=none
-        # Nothing from before should be left to boot
-        dd if=/dev/zero of="$(image_partdev "${_DISK}" "${_BOARD_KERNELPART_TEST}")" bs=1M count=1 conv=fsync status=none
+        image_write_kernelpart "${_KPART}"
         ;;
     *)
         echo_error "ERROR: Unknown _BOARD_BOOTLOADER '${_BOARD_BOOTLOADER}'. Exiting ..."

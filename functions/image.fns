@@ -37,6 +37,83 @@ image_partdev(){
 }
 
 
+# Partitions a disk like the image, with new ids and root as large as possible.
+# _BOARD_LAYOUT can move partitions: image_partition <disk> <base image>
+image_partition(){
+    local _ID _TABLE _MOVE _N _START _SIZE _DEV _SYS _OUT _BLOCKED=""
+    _ID=$(cat /proc/sys/kernel/random/uuid)
+    _TABLE=$(sfdisk --dump "$2" | sed -e '/^last-lba:/d' -e "s/^label-id:.*/label-id: ${_ID}/" -e 's/, uuid=[^,]*//' \
+        -e "/^[^ ]*base.img${_BOARD_ROOTPART} :/s/size= *[0-9]*, //")
+    for _MOVE in ${_BOARD_LAYOUT}; do
+        IFS=: read -r _N _START _SIZE <<< "${_MOVE}"
+        _TABLE=$(sed "/^[^ ]*base.img${_N} :/s/start= *[0-9]*, size= *[0-9]*,/start=${_START}, size=${_SIZE},/" <<< "${_TABLE}")
+    done
+
+    # Some Chromebooks have an internal drive which cannot be written at the
+    # beginning, where the partition table is, and this mark in its place. Only
+    # the second table at the end of the drive is used then.
+    if [ "$(dd if="$1" bs=512 skip=1 count=1 status=none | head -c 8 | tr -d '\0')" = "IGNOREME" ]; then
+        _BLOCKED="yes"
+        if ! grep -qw gpt /proc/cmdline; then
+            echo_error "ERROR: $1 only has a partition table at its end, and this system does not"
+            echo_error "look there. Start it with the kernel option gpt. Exiting ..."
+            exit 1
+        fi
+        echo_debug "The beginning of ${1} cannot be written. Errors about sector 0 are normal."
+        # The error is expected: it writes the second table, then fails with the
+        # first. If something else went wrong, it is found below.
+        _OUT=$(sfdisk --quiet --wipe always --wipe-partitions always --no-reread "$1" <<< "${_TABLE}" 2>&1) || true
+        blockdev --flushbufs "$1" || true
+        # partprobe does not accept a disk with only one table
+        blockdev --rereadpt "$1" || true
+        ! command -v udevadm > /dev/null || udevadm settle || true
+    else
+        sfdisk --quiet --wipe always --wipe-partitions always "$1" <<< "${_TABLE}"
+        image_settle "$1"
+    fi
+
+    # Does the disk have the new table, and does the system use it?
+    _TABLE=$(sfdisk --dump "$1" 2> /dev/null) || true
+    if ! grep -qi "^label-id: ${_ID}$" <<< "${_TABLE}"; then
+        [ -z "${_OUT}" ] || echo "${_OUT}"
+        echo_error "ERROR: The new partition table is not on $1. Exiting ..."
+        exit 1
+    fi
+    while read -r _DEV _START _SIZE; do
+        _SYS="/sys/class/block/$(basename "${_DEV}")"
+        if [ "$(cat "${_SYS}/start" "${_SYS}/size" 2> /dev/null | xargs)" != "${_START} ${_SIZE}" ]; then
+            echo_error "ERROR: This system does not see the new partition ${_DEV}. Restart it, then"
+            echo_error "try again. Exiting ..."
+            exit 1
+        fi
+        # 8 MiB
+        if [ -n "${_BLOCKED}" ] && [ "${_START}" -lt 16384 ]; then
+            echo_error "ERROR: ${_DEV} is in the part of $1 which cannot be written. Exiting ..."
+            exit 1
+        fi
+    done <<< "$(sed -n 's/^\([^ ]*\) : start= *\([0-9]*\), size= *\([0-9]*\),.*/\1 \2 \3/p' <<< "${_TABLE}")"
+}
+
+
+# Writes what the firmware of ARM Chromebooks starts, a signed kernel or u-boot,
+# to its partition: image_write_kernelpart <file>
+image_write_kernelpart(){
+    local _DEV
+    _DEV=$(image_partdev "${_DISK}" "${_BOARD_KERNELPART}")
+    if [ ! -f "$1" ] || [ "$(head -c 8 "$1" | tr -d '\0')" != "CHROMEOS" ]; then
+        echo_error "ERROR: $(basename "$1") is missing or not a signed kernel image. Exiting ..."
+        exit 1
+    fi
+    if [ "$(stat -c %s "$1")" -gt "$(blockdev --getsize64 "${_DEV}")" ]; then
+        echo_error "ERROR: $(basename "$1") does not fit in partition ${_BOARD_KERNELPART}. Exiting ..."
+        exit 1
+    fi
+    dd if="$1" of="${_DEV}" bs=1M conv=fsync status=none
+    # Nothing from before should be left to boot
+    dd if=/dev/zero of="$(image_partdev "${_DISK}" "${_BOARD_KERNELPART_TEST}")" bs=1M count=1 conv=fsync status=none
+}
+
+
 # Creates a filesystem: <type> <partition device>
 # It gets no label: everything uses the id, and with the labels of velvet-os a
 # velvet-os USB stick could mix up its partitions with the ones created here.
