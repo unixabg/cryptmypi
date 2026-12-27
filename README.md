@@ -14,11 +14,11 @@ Every Chromebook has a date when Google stops updating it. The hardware often
 still works well after that, but without security updates it gets harder to use
 safely, and many are thrown away or sold for very little.
 
-[velvet-os](https://github.com/velvet-os/imagebuilder) runs a regular Debian or
-Ubuntu system on many of them, so they can get updates again. On ARM Chromebooks
-the kernel has to be [updated by hand](#updates). cryptmypi sets one up for its
-next owner: a user, SSH, disk encryption, and unlocking over the network, all
-from one config file.
+[velvet-os](https://github.com/velvet-os/imagebuilder) runs a regular Debian
+system on many of them, so they can get updates again. On ARM Chromebooks the
+kernel has to be [updated by hand](#updates). cryptmypi sets one up for its next
+owner: a user, SSH, disk encryption, and unlocking over the network, all from
+one config file.
 
 A Chromebook is also a complete computer: screen, keyboard, touchpad, battery,
 storage, and Wi-Fi in one piece. A used one often costs a lot less than a
