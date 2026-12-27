@@ -15,9 +15,10 @@ still works well after that, but without security updates it gets harder to use
 safely, and many are thrown away or sold for very little.
 
 [velvet-os](https://github.com/velvet-os/imagebuilder) runs a regular Debian or
-Ubuntu system on many of them, so they can get updates again. cryptmypi sets one
-up for its next owner: a user, SSH, disk encryption, and unlocking over the
-network, all from one config file.
+Ubuntu system on many of them, so they can get updates again. On ARM Chromebooks
+the kernel has to be [updated by hand](#updates). cryptmypi sets one up for its
+next owner: a user, SSH, disk encryption, and unlocking over the network, all
+from one config file.
 
 A Chromebook is also a complete computer: screen, keyboard, touchpad, battery,
 storage, and Wi-Fi in one piece. A used one often costs a lot less than a
@@ -160,12 +161,28 @@ ssh -i ~/.ssh/unlock -p 2222 -o HostKeyAlias=NAME-unlock -o UserKnownHostsFile=p
 - It asks again after a mistake, as often as needed.
 - The nuke password works here too, and also **does not ask first**.
 
+## Updates
+
+`sudo apt update && sudo apt full-upgrade` updates the programs on every board.
+The kernel is different:
+
+- **x86 Chromebooks:** apt updates the kernel too.
+- **ARM Chromebooks:** apt does **not** update the kernel, so security fixes in
+  the kernel only arrive when somebody installs a new one. The images have
+  kernels built by velvet-os, not the ones of Debian. How to install one is
+  [described by velvet-os](https://velvet-os.github.io/chromebooks/kernel/installing-a-newer-kernel.html),
+  and [chromebook-kernel-builder](https://github.com/unixabg/chromebook-kernel-builder/releases)
+  publishes newer ones.
+
+Tell people about this when you give them an ARM Chromebook. It is also in
+`handover.txt`.
+
 ## Giving a machine to somebody
 
 Make a copy of the recipe for each person, with their own user name and
 password. After the disk is written there is a `handover.txt` next to
 `cryptmypi.conf`: one page with the name, the password, and how to change the
-passwords and turn ssh on or off. The disk passphrase is a line to fill in by
+passwords, turn ssh on or off, and install updates. The disk passphrase is a line to fill in by
 hand, because it is not stored.
 
 ```

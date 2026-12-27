@@ -185,6 +185,14 @@ handover_write(){
         cat "${_BUILDDIR}/handover.facts"
         [ ! -f "${_BUILDDIR}/handover.sections" ] || cat "${_BUILDDIR}/handover.sections"
         echo ""
+        echo "UPDATES"
+        echo "  To install updates, also for security, open a terminal and type:"
+        echo "      sudo apt update && sudo apt full-upgrade"
+        if [ -z "${_BOARD_KERNEL_APT}" ]; then
+            echo "  On this computer it does not update the kernel, the core of the system."
+            echo "  Ask the person who gave you this computer for a newer one now and then."
+        fi
+        echo ""
         echo "Please change your passwords, then destroy this page."
     } > "${_CONFDIR}/handover.txt" )
     echo_info "The page for the owner is ${_CONFDIR}/handover.txt"
