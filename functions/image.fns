@@ -18,9 +18,19 @@ image_detach(){
 }
 
 
+# Some Chromebooks have an internal drive which cannot be written at the
+# beginning, where the partition table is, and this mark in its place. Only the
+# second table at the end of the drive is used then.
+image_is_blocked(){
+    [ "$(dd if="$1" bs=512 skip=1 count=1 status=none | head -c 8 | tr -d '\0')" = "IGNOREME" ]
+}
+
+
 # Makes sure the partition devices of a disk are there
 image_settle(){
-    partprobe "$1" || true
+    # partprobe cannot handle a disk with only the second table: it complains, and
+    # asks for a restart. image_partition has checked the partitions of such a disk.
+    image_is_blocked "$1" || partprobe "$1" || true
     if command -v udevadm > /dev/null; then
         udevadm settle || true
     fi
@@ -49,10 +59,7 @@ image_partition(){
         _TABLE=$(sed "/^[^ ]*base.img${_N} :/s/start= *[0-9]*, size= *[0-9]*,/start=${_START}, size=${_SIZE},/" <<< "${_TABLE}")
     done
 
-    # Some Chromebooks have an internal drive which cannot be written at the
-    # beginning, where the partition table is, and this mark in its place. Only
-    # the second table at the end of the drive is used then.
-    if [ "$(dd if="$1" bs=512 skip=1 count=1 status=none | head -c 8 | tr -d '\0')" = "IGNOREME" ]; then
+    if image_is_blocked "$1"; then
         _BLOCKED="yes"
         if ! grep -qw gpt /proc/cmdline; then
             echo_error "ERROR: $1 only has a partition table at its end, and this system does not"
@@ -64,7 +71,7 @@ image_partition(){
         # first. If something else went wrong, it is found below.
         _OUT=$(sfdisk --quiet --wipe always --wipe-partitions always --no-reread "$1" <<< "${_TABLE}" 2>&1) || true
         blockdev --flushbufs "$1" || true
-        # partprobe does not accept a disk with only one table
+        # not partprobe, see image_settle
         blockdev --rereadpt "$1" || true
         ! command -v udevadm > /dev/null || udevadm settle || true
     else
