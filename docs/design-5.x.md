@@ -161,7 +161,8 @@ before `5000-stage2-write`.
    all three. Phone home is next, with its own key for each machine: it is on
    `/boot`, which is not encrypted, so it may only open the tunnel.
 5. ARM Chromebooks: kukui and veyron (armv7l) are done. Of the veyron models,
-   only the Edugear Chromebook M was tried. Others can follow with their own board file.
+   only the Edugear Chromebook M was tried. Nyan, snow, and peach have board
+   files, but are not booted yet.
 6. Wifi before unlock.
 7. Raspberry Pi with everything 4.x can do. Until then 5.x is not merged into
    `master`.

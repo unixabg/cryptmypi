@@ -35,6 +35,9 @@ time.
 | `chromebook_x86_uefi` | x86 Chromebooks with UEFI firmware | works, tested on a Samsung Chromebook 4 |
 | `chromebook_kukui` | ARM Chromebooks with MediaTek MT8183 | works, tested on an HP Chromebook 11MK G9 EE |
 | `chromebook_veyron` | ARM Chromebooks with Rockchip RK3288 | works, tested on an Edugear Chromebook M, other models not tried yet, see [below](#veyron) |
+| `chromebook_nyan` | ARM Chromebooks with NVIDIA Tegra K1 | untested, see [below](#nyan-snow-and-peach) |
+| `chromebook_snow` | Samsung Chromebook XE303C12 | untested, see [below](#nyan-snow-and-peach) |
+| `chromebook_peach` | Samsung Chromebook 2 (XE503C12, XE503C32) | untested, see [below](#nyan-snow-and-peach) |
 | `raspberry_pi_4` | Raspberry Pi 4B | untested |
 
 The images come from [velvet-os](https://github.com/velvet-os/imagebuilder).
@@ -84,6 +87,19 @@ write it to another disk.
   after ctrl-u. To start the SD card, press space during the countdown and type
   `run bootcmd_mmc1`. **Keep such a card**, it is the way back in.
 - Check with `findmnt /` which one is running before you write to the other.
+
+### Nyan, snow, and peach
+
+They work like veyron, but nobody has booted them with cryptmypi yet.
+
+- **Set `_MODEL`**, the examples list the models.
+- Try an SD card first. Snow, peach, and the nyan blaze do not boot from USB, and
+  according to velvet-os they do not like every SD card. Older and smaller ones
+  seem to work better.
+- For images see the releases of
+  [velvet-os](https://github.com/velvet-os/imagebuilder/releases). An image you
+  built yourself works too: put the `.img`, `.img.xz`, or `.img.gz` file in
+  `files/images/`, and set `_IMAGEURL` to any address which ends in its name.
 
 ## Encryption
 
