@@ -7,9 +7,10 @@ set -e
 echo_debug "Extracting ${_IMAGENAME} ..."
 case "${_IMAGENAME}" in
     *.img.xz) xz --decompress --stdout "${_IMAGEDIR}/${_IMAGENAME}" > "${_BUILDDIR}/base.img" ;;
+    *.img.gz) gzip --decompress --stdout "${_IMAGEDIR}/${_IMAGENAME}" > "${_BUILDDIR}/base.img" ;;
     *.img)    cp --sparse=always "${_IMAGEDIR}/${_IMAGENAME}" "${_BUILDDIR}/base.img" ;;
     *)
-        echo_error "ERROR: ${_IMAGENAME} is not an .img or .img.xz file. Exiting ..."
+        echo_error "ERROR: ${_IMAGENAME} is not an .img, .img.xz, or .img.gz file. Exiting ..."
         exit 1
         ;;
 esac
