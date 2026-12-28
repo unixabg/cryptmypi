@@ -200,6 +200,8 @@ image_ask_passphrase(){
     local _AGAIN
     echo ""
     echo_info "Choose the passphrase for the encrypted disk. It is asked at every start."
+    [ ! -f "${_BUILDDIR}/keyboard" ] \
+        || echo_warn "Then the keyboard is \"$(cat "${_BUILDDIR}/keyboard")\". If this one is different, only use keys which are the same."
     echo_info "Without it nobody can read the data again, including you."
     while true; do
         read -rs -p "Passphrase: " _PASSPHRASE; echo ""

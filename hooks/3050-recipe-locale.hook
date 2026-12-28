@@ -1,0 +1,51 @@
+#!/bin/bash
+set -e
+
+
+# Sets the language, the time zone, and the keyboard. What is not set stays as it
+# is in the image. Nothing is downloaded, velvet-os images have all of it.
+
+
+recipe_check_locale
+
+
+if [ -z "${_LOCALE}${_TIMEZONE}${_KEYBOARD}" ]; then
+    echo_debug "No language, time zone, or keyboard is set, they stay as they are in the image."
+fi
+
+
+if [ -n "${_LOCALE}" ]; then
+    grep -qxF "${_LOCALE} UTF-8" "${CHROOTDIR}/usr/share/i18n/SUPPORTED" \
+        || recipe_setting_error "The image does not know the language \"${_LOCALE}\" in _LOCALE."
+    echo_debug "Setting the language to ${_LOCALE} ..."
+    sed -i "/^#* *${_LOCALE//./\\.} UTF-8 *\$/d" "${CHROOTDIR}/etc/locale.gen"
+    echo "${_LOCALE} UTF-8" >> "${CHROOTDIR}/etc/locale.gen"
+    chroot_execute locale-gen
+    chroot_execute update-locale "LANG=${_LOCALE}"
+fi
+
+
+if [ -n "${_TIMEZONE}" ]; then
+    [ -f "${CHROOTDIR}/usr/share/zoneinfo/${_TIMEZONE}" ] \
+        || recipe_setting_error "The image does not know the time zone \"${_TIMEZONE}\" in _TIMEZONE."
+    echo_debug "Setting the time zone to ${_TIMEZONE} ..."
+    ln -sf "/usr/share/zoneinfo/${_TIMEZONE}" "${CHROOTDIR}/etc/localtime"
+    # Older systems also have the name in this file
+    if [ -f "${CHROOTDIR}/etc/timezone" ]; then
+        echo "${_TIMEZONE}" > "${CHROOTDIR}/etc/timezone"
+    fi
+fi
+
+
+if [ -n "${_KEYBOARD}" ]; then
+    keyboard_split
+    keyboard_known "${CHROOTDIR}/usr/share/X11/xkb/rules/base.lst" \
+        || recipe_setting_error "The image does not know the keyboard \"${_KEYBOARD}\" in _KEYBOARD."
+    echo_debug "Setting the keyboard to ${_KEYBOARD} ..."
+    sed -i -e "s/^XKBLAYOUT=.*/XKBLAYOUT=\"${_LAYOUT}\"/" \
+        -e "s/^XKBVARIANT=.*/XKBVARIANT=\"${_VARIANT}\"/" "${CHROOTDIR}/etc/default/keyboard"
+    # The text console and the initramfs use a copy of the layout
+    chroot_execute setupcon --keyboard-only --save-only --force
+    # The write stage shows it when it asks for the passphrase
+    echo "${_KEYBOARD}" > "${_BUILDDIR}/keyboard"
+fi

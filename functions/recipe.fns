@@ -30,6 +30,35 @@ recipe_check_user(){
 }
 
 
+# Only checks how the names are written. The hook checks if the image knows them.
+recipe_check_locale(){
+    [[ -z "${_LOCALE}" || "${_LOCALE}" =~ ^[a-z]{2,3}_[A-Z]{2}(\.UTF-8)?(@[a-z]+)?$ ]] \
+        || recipe_setting_error "_LOCALE is \"${_LOCALE}\", but it has to look like en_US.UTF-8."
+    [[ -z "${_TIMEZONE}" || "${_TIMEZONE}" =~ ^[A-Z][A-Za-z0-9_+-]*(/[A-Z][A-Za-z0-9_+-]*)*$ ]] \
+        || recipe_setting_error "_TIMEZONE is \"${_TIMEZONE}\", but it has to look like America/Chicago."
+    [[ -z "${_KEYBOARD}" || "${_KEYBOARD}" =~ ^[a-z]+(\([A-Za-z0-9_-]+\))?$ ]] \
+        || recipe_setting_error "_KEYBOARD is \"${_KEYBOARD}\", but it has to look like us or us(intl)."
+}
+
+
+# Sets _LAYOUT and _VARIANT: us(intl) is the layout us with the variant intl
+keyboard_split(){
+    _LAYOUT="${_KEYBOARD%%(*}"
+    _VARIANT=""
+    [[ "${_KEYBOARD}" != *"("* ]] || { _VARIANT="${_KEYBOARD#*(}"; _VARIANT="${_VARIANT%)}"; }
+}
+
+
+# True if a layout and its variant are in a list of keyboards: keyboard_known <file>
+keyboard_known(){
+    awk -v layout="${_LAYOUT}" -v variant="${_VARIANT}" '
+        $1 == "!" { part = $2; next }
+        part == "layout" && $1 == layout { l = 1 }
+        part == "variant" && $1 == variant && $2 == layout ":" { v = 1 }
+        END { exit !(l && (variant == "" || v)) }' "$1"
+}
+
+
 # Sets _KEYLINE to the public key in a setting: recipe_read_pubkey <setting>
 recipe_read_pubkey(){
     local _FILE="${!1}"

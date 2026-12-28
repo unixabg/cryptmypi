@@ -102,6 +102,26 @@ They work like veyron, but nobody has booted them with cryptmypi yet.
   built yourself works too: put the `.img`, `.img.xz`, or `.img.gz` file in
   `files/images/`, and set `_IMAGEURL` to any address which ends in its name.
 
+## Language, time zone, and keyboard
+
+```
+export _LOCALE="en_US.UTF-8"
+export _TIMEZONE="America/Chicago"
+export _KEYBOARD="us"
+```
+
+All three are optional. What is empty or missing stays as it is in the image: no
+language is chosen there, the clock shows UTC, and the keyboard is US.
+
+This needs the hook `locale` in `_RECIPE`. The examples have it, add it to
+recipes you copied from older ones.
+
+- **With encryption the passphrase is typed with this keyboard too.** But when you
+  choose it, it is typed with the keyboard of the machine you build on. If they
+  are different, use only keys which are the same on both.
+- Some programs need a package for other languages, for example
+  `_PKGSINSTALL="firefox-esr-l10n-de"`.
+
 ## Extra packages
 
 To add programs, list them in `_PKGSINSTALL`. To remove some, list them in
@@ -221,9 +241,9 @@ recipe once you do not need it anymore.
   it boots.
 - `examples/` has the recipes. A recipe names a board and an image, and lists
   the hooks to run in the unpacked image.
-- `hooks/NNNN-recipe-<name>.hook` are the hooks for recipes: `hostname`, `user`,
-  `ssh`, `packages`, `encrypt`, `nuke`, and `dropbear`. They run in the order of
-  their numbers.
+- `hooks/NNNN-recipe-<name>.hook` are the hooks for recipes: `hostname`, `locale`,
+  `user`, `ssh`, `packages`, `encrypt`, `nuke`, and `dropbear`. They run in the
+  order of their numbers.
 - `hooks/to-port/` has the hooks of 4.x which are still to be moved to 5.x.
 
 The plan is in [docs/design-5.x.md](docs/design-5.x.md).
