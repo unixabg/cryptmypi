@@ -121,6 +121,50 @@ image_write_kernelpart(){
 }
 
 
+# Bytes which the root files need, without /boot and the swap file
+image_root_size(){
+    du -s --block-size=1 --exclude="$1/boot" "$1" | cut -f1
+}
+
+
+# Notes how much the root partition of the image uses, with compression and the
+# swap file, and how large the unpacked files are: image_note_space <mount point>
+image_note_space(){
+    local _USED
+    _USED=$(($(stat -f -c '(%b - %f) * %S' "$1")))
+    echo "${_USED} $(image_root_size "${_BUILDDIR}/root")" > "${_BUILDDIR}/rootspace"
+}
+
+
+# Stops if the files do not fit: image_check_space <size of the disk in bytes>
+# What the recipe added is counted without compression, nobody knows how well it
+# compresses. So there may be a bit more space than this expects, but not less.
+image_check_space(){
+    local _START _USED _BEFORE _ADDED _NEED _HAVE
+    # Builds from before this check
+    [ -f "${_BUILDDIR}/rootspace" ] || return 0
+    read -r _USED _BEFORE < "${_BUILDDIR}/rootspace"
+    _ADDED=$(($(image_root_size "${_BUILDDIR}/root") - _BEFORE))
+    [ "${_ADDED}" -gt 0 ] || _ADDED=0
+    # 10% for the filesystem itself, and 16 MiB for the header of LUKS
+    _NEED=$((_USED + _ADDED + _ADDED / 10))
+    [ ! -f "${_BUILDDIR}/encrypt" ] || _NEED=$((_NEED + 16 * 1024 * 1024))
+    # Root is the last partition, and 1 MiB is for the second partition table
+    _START=$(sfdisk --dump "${_BUILDDIR}/base.img" \
+        | sed -n "s/^[^ ]*base.img${_BOARD_ROOTPART} : start= *\([0-9]*\),.*/\1/p")
+    _HAVE=$(($1 - _START * 512 - 1024 * 1024))
+    echo_debug "The system needs up to $((_NEED / 1024 / 1024)) MiB, the root partition will have $((_HAVE / 1024 / 1024)) MiB."
+    if [ "${_NEED}" -gt "${_HAVE}" ]; then
+        echo_error "ERROR: The system may not fit on ${_BLKDEV}, nothing was written."
+        echo_error "The recipe added $((_ADDED / 1024 / 1024)) MiB to the image. Use a larger disk, or add less."
+        [[ "${_BLKDEV}" != *.img ]] \
+            || echo_error "For an image file, _OUTPUTSIZE in cryptmypi.conf can be larger, for example \"12G\"."
+        echo_error "Exiting ..."
+        exit 1
+    fi
+}
+
+
 # Creates a filesystem: <type> <partition device>
 # It gets no label: everything uses the id, and with the labels of velvet-os a
 # velvet-os USB stick could mix up its partitions with the ones created here.

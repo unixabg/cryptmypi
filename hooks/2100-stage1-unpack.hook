@@ -27,6 +27,8 @@ if [ -f "${_BUILDDIR}/mount/swap/file.0" ]; then
     stat -c %s "${_BUILDDIR}/mount/swap/file.0" > "${_BUILDDIR}/swapsize"
 fi
 rsync -aHAXS --numeric-ids --exclude=/swap/file.0 "${_BUILDDIR}/mount/" "${_BUILDDIR}/root/"
+# The write stage uses this to tell if everything fits
+image_note_space "${_BUILDDIR}/mount"
 image_umount "${_BUILDDIR}/mount"
 
 
