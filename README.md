@@ -102,6 +102,28 @@ They work like veyron, but nobody has booted them with cryptmypi yet.
   built yourself works too: put the `.img`, `.img.xz`, or `.img.gz` file in
   `files/images/`, and set `_IMAGEURL` to any address which ends in its name.
 
+## Extra packages
+
+To add programs, list them in `_PKGSINSTALL`. To remove some, list them in
+`_PKGSPURGE`:
+
+```
+export _PKGSINSTALL="vlc gimp"
+export _PKGSPURGE=""
+```
+
+This needs the hook `packages` in `_RECIPE`. The examples have it, add it to
+recipes you copied from older ones.
+
+- The names are the ones of the distribution in the image, not of the machine you
+  build on. If one is wrong, the build stops before it changes any packages.
+- It never removes anything you did not list. If a package cannot be installed
+  or removed without that, the build stops and shows what else would go.
+- It does not change the kernel, see [Updates](#updates).
+- Without encryption, packages which add something to the initramfs, such as a
+  boot screen, only take effect after `sudo update-initramfs -u`.
+- Before writing, cryptmypi checks that everything fits on the disk.
+
 ## Encryption
 
 The examples ending in `-encrypted` encrypt the root partition with LUKS2. You
@@ -200,7 +222,8 @@ recipe once you do not need it anymore.
 - `examples/` has the recipes. A recipe names a board and an image, and lists
   the hooks to run in the unpacked image.
 - `hooks/NNNN-recipe-<name>.hook` are the hooks for recipes: `hostname`, `user`,
-  `ssh`, `encrypt`, `nuke`, and `dropbear`. They run in the order of their numbers.
+  `ssh`, `packages`, `encrypt`, `nuke`, and `dropbear`. They run in the order of
+  their numbers.
 - `hooks/to-port/` has the hooks of 4.x which are still to be moved to 5.x.
 
 The plan is in [docs/design-5.x.md](docs/design-5.x.md).

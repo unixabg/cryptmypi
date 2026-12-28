@@ -1,0 +1,32 @@
+#!/bin/bash
+set -e
+
+
+# Removes and installs packages of the distribution. Only what the recipe lists is
+# removed: anything else stops the build, and apt autoremove is not used, because
+# both could take parts of the desktop with them.
+
+
+recipe_check_packages
+
+
+if [ -z "${_PKGSPURGE}${_PKGSINSTALL}" ]; then
+    echo_debug "No packages to install or remove."
+else
+    recipe_apt_begin
+    packages_check_names ${_PKGSPURGE} ${_PKGSINSTALL}
+
+    if [ -n "${_PKGSPURGE}" ]; then
+        echo_debug "Removing ${_PKGSPURGE} ..."
+        packages_check_changes purge ${_PKGSPURGE}
+        recipe_apt purge ${_PKGSPURGE}
+    fi
+
+    if [ -n "${_PKGSINSTALL}" ]; then
+        echo_debug "Installing ${_PKGSINSTALL} ..."
+        packages_check_changes install ${_PKGSINSTALL}
+        recipe_apt install ${_PKGSINSTALL}
+    fi
+
+    recipe_apt_end
+fi

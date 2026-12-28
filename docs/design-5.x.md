@@ -133,6 +133,9 @@ before `5000-stage2-write`.
   their owner, who gets a page which explains how to change things.
 - **Hooks say what they need and what they conflict with.** For example, a
   kiosk that must restart unattended conflicts with a passphrase at boot.
+- **Hooks only remove packages which the recipe lists.** The hook `packages` asks
+  apt what it would do first. If something else would be removed, or the kernel
+  would change, the build stops.
 - **Hooks do not touch boot files directly.** They ask for a kernel option or
   an initramfs module, and the board code writes it in the right place.
 - **Phone home checks the server's host key.** 4.x skips this check.
