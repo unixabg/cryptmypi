@@ -199,7 +199,7 @@ _SCRIPT_DIRECTORY="$( cd -P "$( dirname "$SOURCE" )" >/dev/null 2>&1 && pwd )"
 
 # Variables
 export _USER_HOME=$(eval echo ~${SUDO_USER})
-export _VER="5.0-beta1"
+export _VER="5.0-beta2-next"
 export _BASEDIR="${_SCRIPT_DIRECTORY}"
 export _CURRDIR=$(pwd)
 export _CONFDIR=${_CURRDIR}/${_CONFDIRNAME}
