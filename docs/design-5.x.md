@@ -19,7 +19,7 @@ is for:
 
 4.x already works this way for Raspberry Pi images. 5.x keeps the profile
 directory and the hooks, and removes the assumption that the target is a Pi.
-Profiles for 4.x do not work with 5.x, they stay in the `master` branch.
+Profiles for 4.x do not work with 5.x. 4.x stays available on the branch `4.x`.
 
 ## The result
 
@@ -167,8 +167,8 @@ before `5000-stage2-write`.
    only the Edugear Chromebook M was tried. Nyan, snow, and peach have board
    files, but are not booted yet.
 6. Wifi before unlock.
-7. Raspberry Pi with everything 4.x can do. Until then 5.x is not merged into
-   `master`.
+7. Raspberry Pi with everything 4.x can do. Until then the branch `4.x` is the
+   one for Raspberry Pis, also after 5.x is merged into `master`.
 
 ## Open questions
 

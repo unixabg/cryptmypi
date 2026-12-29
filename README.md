@@ -4,9 +4,16 @@ Takes a prebuilt Linux image, changes it with a recipe, and writes it to a disk
 or USB stick which boots straight into the result. Made for giving old
 Chromebooks a second life.
 
-> **Setting up an encrypted Raspberry Pi?** The `master` branch (4.x) is the
-> tested way today. 5.x is starting with Chromebooks. Pi support is possible,
-> but needs more work.
+> **Setting up an encrypted Raspberry Pi, or coming from cryptmypi 4.x?** Use the
+> branch [`4.x`](https://github.com/unixabg/cryptmypi/tree/4.x). It stays there,
+> and it is the tested way for a Pi today:
+>
+> ```
+> git checkout 4.x
+> ```
+>
+> Configs for 4.x do not work with 5.x. 5.x is starting with Chromebooks. Pi
+> support is possible, but needs more work.
 
 ## Why Chromebooks?
 

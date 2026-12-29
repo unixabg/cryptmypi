@@ -236,7 +236,10 @@ fi
 # Load the board description
 if [ -z "${_BOARD}" ]; then
     echo "ERROR: _BOARD is not set in ${_CONFDIRNAME}/cryptmypi.conf."
-    echo "Profiles for cryptmypi 4.x only work with the master branch. Exiting ..."
+    echo "If this is a profile for cryptmypi 4.x: they do not work with 5.x, but 4.x is"
+    echo "still there, on the branch 4.x. To switch to it, type:"
+    echo "    git checkout 4.x"
+    echo "Exiting ..."
     exit 1
 fi
 if [ ! -f "${_BASEDIR}/boards/${_BOARD}.conf" ]; then
