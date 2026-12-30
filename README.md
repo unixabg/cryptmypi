@@ -4,17 +4,16 @@ Takes a prebuilt Linux image, changes it with a recipe, and writes it to a disk
 or USB stick which boots straight into the result. Made for giving old
 Chromebooks a second life.
 
-> **Setting up an encrypted Raspberry Pi, or coming from cryptmypi 4.x?** Use the
-> branch [`4.x`](https://github.com/unixabg/cryptmypi/tree/4.x). It stays there,
-> and it is the tested way for a Pi today:
+> **Coming from cryptmypi 4.x?** It stays available on the branch
+> [`4.x`](https://github.com/unixabg/cryptmypi/tree/4.x):
 >
 > ```
 > git checkout 4.x
 > ```
 >
-> Configs for 4.x do not work with 5.x. 5.x is starting with Chromebooks. It has a
-> board for [Raspberry Pi OS](#raspberry-pi-os), but nobody has booted its
-> encrypted example yet.
+> Configs for 4.x do not work with 5.x. An encrypted Raspberry Pi 5 works with 5.x,
+> see [Raspberry Pi OS](#raspberry-pi-os). Other systems for the Pi, such as Kali,
+> and some of the hooks are only in 4.x. Its examples use images from 2022.
 
 ## Why Chromebooks?
 
@@ -32,10 +31,9 @@ A Chromebook is also a complete computer: screen, keyboard, touchpad, battery,
 storage, and Wi-Fi in one piece. A used one often costs a lot less than a
 Raspberry Pi once you add all of that to the Pi.
 
-cryptmypi began with encrypted Raspberry Pis, and still supports them (the 5.x
-tool chain needs testing on a Pi) while adding support for Chromebooks. The goal
-is the same for both: small, affordable computers, set up the same way every
-time.
+cryptmypi began with encrypted Raspberry Pis, and still supports them while adding
+support for Chromebooks. The goal is the same for both: small, affordable
+computers, set up the same way every time.
 
 ## Boards
 
@@ -47,7 +45,7 @@ time.
 | `chromebook_nyan` | ARM Chromebooks with NVIDIA Tegra K1 | untested, see [below](#nyan-snow-and-peach) |
 | `chromebook_snow` | Samsung Chromebook XE303C12 | untested, see [below](#nyan-snow-and-peach) |
 | `chromebook_peach` | Samsung Chromebook 2 (XE503C12, XE503C32) | untested, see [below](#nyan-snow-and-peach) |
-| `raspberry_pi_os` | Raspberry Pi 5 and 4 | works without encryption, tested on a Raspberry Pi 5, see [below](#raspberry-pi-os) |
+| `raspberry_pi_os` | Raspberry Pi 5 and 4 | works, tested on a Raspberry Pi 5, see [below](#raspberry-pi-os) |
 
 The images for Chromebooks come from
 [velvet-os](https://github.com/velvet-os/imagebuilder), and those for the Pi from
@@ -114,8 +112,9 @@ They work like veyron, but nobody has booted them with cryptmypi yet.
 
 ### Raspberry Pi OS
 
-This uses the official 64-bit image of Raspberry Pi OS Lite. The basic example is
-tested on a Raspberry Pi 5. Nobody has booted the encrypted one yet.
+This uses the official 64-bit image of Raspberry Pi OS Lite. Both examples are
+tested on a Raspberry Pi 5, the encrypted one with unlocking at the keyboard, over
+the network, and with the nuke password.
 
 - **Raspberry Pi 4:** the same card should start one too, but nobody has tried it.
   Encryption is slower there. It uses AES, and unlike the Raspberry Pi 5 its
@@ -126,6 +125,9 @@ tested on a Raspberry Pi 5. Nobody has booted the encrypted one yet.
 - The image has a British keyboard, so the example sets `_KEYBOARD="us"`.
 - There is no desktop. Start with a network cable: Wi-Fi stays off until a country
   is set with `sudo raspi-config`.
+- A small 7" display stayed blue until the system was running, so the prompt for
+  the passphrase could not be seen on it. Another monitor worked. Unlocking over
+  the network works without any display.
 - With encryption only root can read `/boot/firmware`: use `sudo` to look at
   `config.txt`.
 - The settings which Raspberry Pi Imager offers do nothing here, the recipe has

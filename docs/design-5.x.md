@@ -181,8 +181,9 @@ before `5000-stage2-write`.
    files, but are not booted yet.
 6. Wifi before unlock.
 7. Raspberry Pi with everything 4.x can do. There is a board for Raspberry
-   Pi OS, tested on a Raspberry Pi 5 without encryption. Until then the branch `4.x` is the
-   one for Raspberry Pis, also after 5.x is merged into `master`.
+   Pi OS, tested on a Raspberry Pi 5 with encryption, dropbear, and the nuke
+   password. Other systems and some hooks of 4.x are missing. For
+   those the branch `4.x` stays, also after 5.x is merged into `master`.
 
 ## Open questions
 
