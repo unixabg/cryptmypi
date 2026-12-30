@@ -52,6 +52,8 @@ image_partdev(){
 image_partition(){
     local _ID _TABLE _MOVE _N _START _SIZE _DEV _SYS _OUT _BLOCKED=""
     _ID=$(cat /proc/sys/kernel/random/uuid)
+    # The older kind of partition table (MBR) has a short id
+    ! sfdisk --dump "$2" | grep -q "^label: dos" || _ID="0x${_ID:0:8}"
     _TABLE=$(sfdisk --dump "$2" | sed -e '/^last-lba:/d' -e "s/^label-id:.*/label-id: ${_ID}/" -e 's/, uuid=[^,]*//' \
         -e "/^[^ ]*base.img${_BOARD_ROOTPART} :/s/size= *[0-9]*, //")
     for _MOVE in ${_BOARD_LAYOUT}; do
