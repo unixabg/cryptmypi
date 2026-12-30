@@ -78,16 +78,29 @@ not implemented yet.
 
 A small file for each kind of base image, so that hooks do not have to guess:
 
-| | x86 Chromebook | Raspberry Pi 4 (untested) | kukui Chromebook |
+| | x86 Chromebook | Raspberry Pi OS (untested) | kukui Chromebook |
 |---|---|---|---|
 | Architecture | x86_64 | aarch64 | aarch64 |
-| Boot partition | 2, ext4 | 1, fat | 3, ext4 |
-| Root partition | 3, btrfs | 2, btrfs | 4, btrfs |
-| Boots with | grub (uefi) | u-boot, extlinux.conf | chromeos kernel partition |
+| Boot partition | 2, ext4 | 2, ext4 | 3, ext4 |
+| Root partition | 3, btrfs | 3, ext4 | 4, btrfs |
+| Boots with | grub (uefi) | firmware, cmdline.txt | chromeos kernel partition |
 
-Raspberry Pi OS gets its own description (config.txt, cmdline.txt). The
-values for velvet-os images come from `partition-mapping.txt` in the
+The values for velvet-os images come from `partition-mapping.txt` in the
 imagebuilder. They could later be added to the published manifest.
+
+Raspberry Pi OS is arranged differently: `/boot` is part of root, and the firmware
+partition is mounted at `/boot/firmware`. The hook `2150-stage1-convert`
+rearranges the unpacked files after stage 2 (unpack), so that the recipe and the
+write stage do not need to know about it:
+
+- The firmware partition is treated like an EFI partition and mounted at
+  `/boot/efi`. `/boot/firmware` is a link to it, so the programs of Raspberry Pi
+  still find it.
+- `/boot` gets its own partition, which stays readable when root is encrypted.
+- The dialogs at the first start are turned off, the recipe has the settings.
+
+Only boards with `_BOARD_CONVERT` use this hook. It checks what it expects, and
+stops if an image is different.
 
 ## Writing an encrypted device
 
@@ -167,7 +180,8 @@ before `5000-stage2-write`.
    only the Edugear Chromebook M was tried. Nyan, snow, and peach have board
    files, but are not booted yet.
 6. Wifi before unlock.
-7. Raspberry Pi with everything 4.x can do. Until then the branch `4.x` is the
+7. Raspberry Pi with everything 4.x can do. There is a first board for Raspberry
+   Pi OS, without encryption and not booted yet. Until then the branch `4.x` is the
    one for Raspberry Pis, also after 5.x is merged into `master`.
 
 ## Open questions

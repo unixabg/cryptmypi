@@ -80,7 +80,7 @@ if [ -f "${_BUILDDIR}/encrypt" ]; then
     image_luks_create "${_ROOTDEV}"
     _ROOTDEV="/dev/mapper/${_LUKSNAME}"
 fi
-image_mkfs "${_BOARD_ROOTFS}" "${_ROOTDEV}"
+image_mkfs "${_BOARD_ROOTFS}" "${_ROOTDEV}" root
 # grub only uses a filesystem id once udev knows it
 image_settle "${_DISK}"
 [ -z "${_BOARD_EFIPART}" ] || _EFIUUID=$(blkid -p -s UUID -o value "${_EFIDEV}")
@@ -203,6 +203,22 @@ case "${_BOARD_BOOTLOADER}" in
         if [ -n "${_MODEL_UBOOT}" ]; then
             image_write_kernelpart "${_TARGET}/boot/extra/${_MODEL_UBOOT}"
         fi
+        ;;
+    raspberrypi)
+        sed -i "s#root=[^ ]*#root=UUID=${_ROOTUUID}#" "${_TARGET}/boot/efi/cmdline.txt"
+        grep -q "root=UUID=${_ROOTUUID} " "${_TARGET}/boot/efi/cmdline.txt" || {
+            echo_error "ERROR: cmdline.txt does not use the new filesystem id. Exiting ..."
+            exit 1
+        }
+        # The firmware starts copies of the kernels and their initramfs. A new
+        # initramfs is copied by the scripts of the image.
+        for _FILE in "${_TARGET}"/boot/vmlinuz-* "${_TARGET}"/boot/initrd.img-*; do
+            for _COPY in "${_TARGET}"/boot/efi/kernel*.img "${_TARGET}"/boot/efi/initramfs*; do
+                ! cmp -s "${_FILE}" "${_COPY}" || continue 2
+            done
+            echo_error "ERROR: The firmware partition has no copy of $(basename "${_FILE}"). Exiting ..."
+            exit 1
+        done
         ;;
     chromeos)
         # vtbuild of velvet-tools packs the kernel, the initramfs, and the kernel

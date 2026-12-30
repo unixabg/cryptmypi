@@ -12,8 +12,8 @@ Chromebooks a second life.
 > git checkout 4.x
 > ```
 >
-> Configs for 4.x do not work with 5.x. 5.x is starting with Chromebooks. Pi
-> support is possible, but needs more work.
+> Configs for 4.x do not work with 5.x. 5.x is starting with Chromebooks. It has a
+> first example for [Raspberry Pi OS](#raspberry-pi-os), without encryption yet.
 
 ## Why Chromebooks?
 
@@ -46,9 +46,11 @@ time.
 | `chromebook_nyan` | ARM Chromebooks with NVIDIA Tegra K1 | untested, see [below](#nyan-snow-and-peach) |
 | `chromebook_snow` | Samsung Chromebook XE303C12 | untested, see [below](#nyan-snow-and-peach) |
 | `chromebook_peach` | Samsung Chromebook 2 (XE503C12, XE503C32) | untested, see [below](#nyan-snow-and-peach) |
-| `raspberry_pi_4` | Raspberry Pi 4B | untested |
+| `raspberry_pi_os` | Raspberry Pi 5 and 4 | untested, see [below](#raspberry-pi-os) |
 
-The images come from [velvet-os](https://github.com/velvet-os/imagebuilder).
+The images for Chromebooks come from
+[velvet-os](https://github.com/velvet-os/imagebuilder), and those for the Pi from
+[Raspberry Pi](https://www.raspberrypi.com/software/operating-systems/).
 Test images for Chromebooks are published by
 [chromebook-image-builder](https://github.com/unixabg/chromebook-image-builder).
 
@@ -109,6 +111,21 @@ They work like veyron, but nobody has booted them with cryptmypi yet.
   built yourself works too: put the `.img`, `.img.xz`, or `.img.gz` file in
   `files/images/`, and set `_IMAGEURL` to any address which ends in its name.
 
+### Raspberry Pi OS
+
+This uses the official 64-bit image of Raspberry Pi OS Lite, but nobody has booted
+the result on a Raspberry Pi yet.
+
+- **The example names one image and its checksum.** cryptmypi rearranges the
+  files of the image before it applies the recipe, and stops if they are not where
+  it expects them. So try a newer image before you count on it.
+- The image has a British keyboard, so the example sets `_KEYBOARD="us"`.
+- There is no desktop. Start with a network cable: Wi-Fi stays off until a country
+  is set with `sudo raspi-config`.
+- The settings which Raspberry Pi Imager offers do nothing here, the recipe has
+  them instead.
+- Raspberry Pi updates the kernel, and `apt` installs it, see [Updates](#updates).
+
 ## Language, time zone, and keyboard
 
 ```
@@ -119,6 +136,7 @@ export _KEYBOARD="us"
 
 All three are optional. What is empty or missing stays as it is in the image: no
 language is chosen there, the clock shows UTC, and the keyboard is US.
+Raspberry Pi OS is British instead.
 
 This needs the hook `locale` in `_RECIPE`. The examples have it, add it to
 recipes you copied from older ones.
@@ -215,7 +233,7 @@ ssh -i ~/.ssh/unlock -p 2222 -o HostKeyAlias=NAME-unlock -o UserKnownHostsFile=p
 `sudo apt update && sudo apt full-upgrade` updates the programs on every board.
 The kernel is different:
 
-- **x86 Chromebooks:** apt updates the kernel too.
+- **x86 Chromebooks and Raspberry Pi OS:** apt updates the kernel too.
 - **ARM Chromebooks:** apt does **not** update the kernel, so security fixes in
   the kernel only arrive when somebody installs a new one. The images have
   kernels built by velvet-os, not the ones of Debian. How to install one is
