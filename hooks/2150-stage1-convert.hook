@@ -47,8 +47,17 @@ echo_debug "Rearranging the files ..."
 _convert_expect rmdir "${_ROOT}/boot/firmware"
 ln -s efi "${_ROOT}/boot/firmware"
 
+# With encryption the initramfs can have a nuke password in it, and the key of the
+# ssh server which unlocks the disk. Only root can read it in /boot, but fat has no
+# permissions for the copy on the firmware partition.
+_OPTIONS="defaults"
+! recipe_uses "encrypt" || _OPTIONS="defaults,umask=0077"
 # The write stage puts the ids in
-awk '$1 !~ /^#/ && $2 == "/boot/firmware" { print "none /boot ext4 defaults 0 2"; $2 = "/boot/efi" } { print }' \
+awk -v options="${_OPTIONS}" '$1 !~ /^#/ && $2 == "/boot/firmware" {
+        print "none /boot ext4 defaults 0 2"
+        $2 = "/boot/efi"
+        $4 = options
+    } { print }' \
     "${_ROOT}/etc/fstab" > "${_BUILDDIR}/fstab.new"
 cat "${_BUILDDIR}/fstab.new" > "${_ROOT}/etc/fstab"
 rm "${_BUILDDIR}/fstab.new"

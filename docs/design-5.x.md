@@ -78,7 +78,7 @@ not implemented yet.
 
 A small file for each kind of base image, so that hooks do not have to guess:
 
-| | x86 Chromebook | Raspberry Pi OS (untested) | kukui Chromebook |
+| | x86 Chromebook | Raspberry Pi OS | kukui Chromebook |
 |---|---|---|---|
 | Architecture | x86_64 | aarch64 | aarch64 |
 | Boot partition | 2, ext4 | 2, ext4 | 3, ext4 |
@@ -180,8 +180,8 @@ before `5000-stage2-write`.
    only the Edugear Chromebook M was tried. Nyan, snow, and peach have board
    files, but are not booted yet.
 6. Wifi before unlock.
-7. Raspberry Pi with everything 4.x can do. There is a first board for Raspberry
-   Pi OS, without encryption and not booted yet. Until then the branch `4.x` is the
+7. Raspberry Pi with everything 4.x can do. There is a board for Raspberry
+   Pi OS, tested on a Raspberry Pi 5 without encryption. Until then the branch `4.x` is the
    one for Raspberry Pis, also after 5.x is merged into `master`.
 
 ## Open questions

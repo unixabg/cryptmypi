@@ -13,7 +13,8 @@ Chromebooks a second life.
 > ```
 >
 > Configs for 4.x do not work with 5.x. 5.x is starting with Chromebooks. It has a
-> first example for [Raspberry Pi OS](#raspberry-pi-os), without encryption yet.
+> board for [Raspberry Pi OS](#raspberry-pi-os), but nobody has booted its
+> encrypted example yet.
 
 ## Why Chromebooks?
 
@@ -46,7 +47,7 @@ time.
 | `chromebook_nyan` | ARM Chromebooks with NVIDIA Tegra K1 | untested, see [below](#nyan-snow-and-peach) |
 | `chromebook_snow` | Samsung Chromebook XE303C12 | untested, see [below](#nyan-snow-and-peach) |
 | `chromebook_peach` | Samsung Chromebook 2 (XE503C12, XE503C32) | untested, see [below](#nyan-snow-and-peach) |
-| `raspberry_pi_os` | Raspberry Pi 5 and 4 | untested, see [below](#raspberry-pi-os) |
+| `raspberry_pi_os` | Raspberry Pi 5 and 4 | works without encryption, tested on a Raspberry Pi 5, see [below](#raspberry-pi-os) |
 
 The images for Chromebooks come from
 [velvet-os](https://github.com/velvet-os/imagebuilder), and those for the Pi from
@@ -113,15 +114,20 @@ They work like veyron, but nobody has booted them with cryptmypi yet.
 
 ### Raspberry Pi OS
 
-This uses the official 64-bit image of Raspberry Pi OS Lite, but nobody has booted
-the result on a Raspberry Pi yet.
+This uses the official 64-bit image of Raspberry Pi OS Lite. The basic example is
+tested on a Raspberry Pi 5. Nobody has booted the encrypted one yet.
 
+- **Raspberry Pi 4:** the same card should start one too, but nobody has tried it.
+  Encryption is slower there. It uses AES, and unlike the Raspberry Pi 5 its
+  processor has no hardware for that.
 - **The example names one image and its checksum.** cryptmypi rearranges the
   files of the image before it applies the recipe, and stops if they are not where
   it expects them. So try a newer image before you count on it.
 - The image has a British keyboard, so the example sets `_KEYBOARD="us"`.
 - There is no desktop. Start with a network cable: Wi-Fi stays off until a country
   is set with `sudo raspi-config`.
+- With encryption only root can read `/boot/firmware`: use `sudo` to look at
+  `config.txt`.
 - The settings which Raspberry Pi Imager offers do nothing here, the recipe has
   them instead.
 - Raspberry Pi updates the kernel, and `apt` installs it, see [Updates](#updates).
@@ -201,8 +207,8 @@ set `_LUKSNUKEPASSWD` and add `nuke` to `_RECIPE`.
 ### Unlock over the network
 
 With the hook `dropbear` the disk passphrase can also be typed from another
-computer when the machine starts. For now this needs a network cable, on a
-Chromebook with a USB network adapter.
+computer when the machine starts. For now this needs a network cable, and on a
+Chromebook also a USB network adapter.
 
 Make a key only for this, set `_UNLOCK_PUBKEY` to the `.pub` file, and add
 `dropbear` to `_RECIPE`:
