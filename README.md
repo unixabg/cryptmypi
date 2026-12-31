@@ -138,8 +138,9 @@ the network, and with the nuke password.
 
 The image of [Parrot](https://parrotsec.org/) for the Raspberry Pi is made with the
 same tool, so it uses the same board, and the notes above are also true for it. The
-example `raspberry_pi_parrot-encrypted` uses the Core edition, without a desktop.
-Nobody has booted the result on a Raspberry Pi yet.
+example `raspberry_pi_parrot-encrypted` uses the Core edition, without a desktop. It
+is tested on a Raspberry Pi 5: unlocking at the keyboard, unlocking over the network,
+and the nuke password.
 
 ## Language, time zone, and keyboard
 
