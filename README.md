@@ -134,6 +134,13 @@ the network, and with the nuke password.
   them instead.
 - Raspberry Pi updates the kernel, and `apt` installs it, see [Updates](#updates).
 
+### Parrot
+
+The image of [Parrot](https://parrotsec.org/) for the Raspberry Pi is made with the
+same tool, so it uses the same board, and the notes above are also true for it. The
+example `raspberry_pi_parrot-encrypted` uses the Core edition, without a desktop.
+Nobody has booted the result on a Raspberry Pi yet.
+
 ## Language, time zone, and keyboard
 
 ```
@@ -144,7 +151,7 @@ export _KEYBOARD="us"
 
 All three are optional. What is empty or missing stays as it is in the image: no
 language is chosen there, the clock shows UTC, and the keyboard is US.
-Raspberry Pi OS is British instead.
+Raspberry Pi OS and Parrot are British instead.
 
 This needs the hook `locale` in `_RECIPE`. The examples have it, add it to
 recipes you copied from older ones.

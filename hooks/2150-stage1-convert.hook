@@ -13,7 +13,8 @@ if [ "${_BOARD_CONVERT}" != "raspberry_pi_os" ]; then
 fi
 
 
-# Raspberry Pi OS has two partitions: the one for the firmware, and root with /boot.
+# Raspberry Pi OS, and images made with the same tool (pi-gen) such as those of
+# Parrot, have two partitions: the one for the firmware, and root with /boot.
 # Here it gets three, like the x86 board:
 #   1  fat    firmware, config.txt, cmdline.txt, and copies of the kernels
 #   2  ext4   /boot, where apt puts the kernels
@@ -27,8 +28,8 @@ _ROOT="${_BUILDDIR}/root"
 # which does not start.
 _convert_expect(){
     "$@" || {
-        echo_error "ERROR: ${_IMAGENAME} is not arranged like the Raspberry Pi OS Lite"
-        echo_error "images this was made for, this failed: ${*//${_ROOT}/}"
+        echo_error "ERROR: ${_IMAGENAME} is not arranged like the images"
+        echo_error "this was made for (Raspberry Pi OS Lite, Parrot), this failed: ${*//${_ROOT}/}"
         echo_error "Use the image of the example. Exiting ..."
         exit 1
     }
@@ -71,11 +72,12 @@ sed -i 's/^MODULES=.*/MODULES=most/' "${_ROOT}/etc/initramfs-tools/initramfs.con
 
 
 echo_debug "Turning off the setup at the first start ..."
-# The settings come from the recipe. cloud-init looks for others at every start.
-touch "${_ROOT}/etc/cloud/cloud-init.disabled"
+# The settings come from the recipe. cloud-init looks for others at every start, if
+# the image has it.
+[ ! -d "${_ROOT}/etc/cloud" ] || touch "${_ROOT}/etc/cloud/cloud-init.disabled"
 if recipe_uses "user"; then
-    # The user of the image cannot log in: it has no shell, and there is no login at
-    # the screen until a dialog has asked for a name and a password.
+    # The user of Raspberry Pi OS cannot log in: it has no shell, and there is no
+    # login at the screen until a dialog has asked for a name and a password.
     image_chroot_mount "${_ROOT}"
     chroot_execute usermod -s /bin/bash "$(recipe_user)"
     chroot_execute systemctl --quiet disable userconfig.service
