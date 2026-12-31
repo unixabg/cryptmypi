@@ -19,11 +19,12 @@ display_help(){
     cat << EOF
 
 Usage: $0 [OPTIONS] configuration_dir
-Assists in the full setup of [encrypted] Raspberry Pis.
+Applies a recipe to a prebuilt image and writes it to a disk.
 
 OPTIONS:
 
-    -d, --device <device>       Block device to use on stage 2
+    -d, --device <target>       Disk to use on stage 2, or a name ending in .img
+                                to create an image file
                                 (overrides _BLKDEV configuration)
 
     --force-stage1, --rebuild   Overrides previous builds without confirmation
@@ -32,20 +33,17 @@ OPTIONS:
     --skip-stage1, --no-rebuild Skips stage 1 (if a previous build exists)
 
     -s, --simulate              Simulate execution flow (does not call hooks)
-    --keep_build_dir            When rebuilding stage 1, use last build as base
-                                (default cleans up removing old build)
-
     --options                   Display execution options
     -h, --help                  Display this help and exit
     -o,--output <file>          Redirects stdout and stderr to <file>
 
 Examples:
-    $0 examples/kali-unencrypted
-    Executes script using examples/kali-unencrypted/cryptmypi.conf definitions
+    $0 --device test.img examples/chromebook_x86_uefi-basic
+    Executes script using examples/chromebook_x86_uefi-basic/cryptmypi.conf
+    and creates the image file test.img
 
-    $0 --device /dev/sdb /examples/kali-complete
-    Executes script using examples/kali-complete/cryptmypi.conf
-    using /dev/sdb as destination block device
+    $0 --device /dev/sdX examples/chromebook_x86_uefi-basic
+    The same, but overwrites the disk /dev/sdX
 
     $0 -o execution.log my/config/path
     Executes script using my/config/path/cryptmypi.conf
@@ -95,7 +93,6 @@ _BLKDEV_OVERRIDE=""
 _SHOW_OPTIONS=false
 _SIMULATE=false
 _STAGE1_REBUILD=""
-_RMBUILD_ONREBUILD=true
 
 # Parsing input parameters
 POSITIONAL=()
@@ -124,10 +121,6 @@ do
         --force-stage1|--rebuild)
             _STAGE1_CONFIRM=false
             _STAGE1_REBUILD=true
-            shift
-            ;;
-        --keep_build_dir)
-            _RMBUILD_ONREBUILD=false
             shift
             ;;
         --skip-stage1|--no-rebuild)
@@ -179,7 +172,6 @@ cat << EOF
    - CONFIRM STAGE 2        = ${_STAGE2_CONFIRM}
    - DEVICE OVERRIDE        = ${_BLKDEV_OVERRIDE:-"none (using _BLKDEV on cryptmypi.conf)"}
    - CONFIGURATION          = ${_CONFDIRNAME}
-   - RM BUILD ON REBUILD    = ${_RMBUILD_ONREBUILD}
 -------------------------------------------------------------------------------
 EOF
 }
@@ -207,19 +199,17 @@ _SCRIPT_DIRECTORY="$( cd -P "$( dirname "$SOURCE" )" >/dev/null 2>&1 && pwd )"
 
 # Variables
 export _USER_HOME=$(eval echo ~${SUDO_USER})
-export _VER="4.13-beta"
+export _VER="5.0-beta3-next"
 export _BASEDIR="${_SCRIPT_DIRECTORY}"
 export _CURRDIR=$(pwd)
 export _CONFDIR=${_CURRDIR}/${_CONFDIRNAME}
 export _BUILDDIR=${_CONFDIR}/build
 export _FILESDIR=${_BASEDIR}/files
 export _IMAGEDIR=${_FILESDIR}/images
-export _CACHEDIR=${_FILESDIR}/cache
 
 
 # Creating Directories
 mkdir -p "${_IMAGEDIR}"
-mkdir -p "${_FILESDIR}"
 
 
 # Check if configuration file is present
@@ -227,8 +217,7 @@ if [ ! -f ${_CONFDIR}/cryptmypi.conf ]; then
     cat << EOF
 ERROR: No 'cryptmypi.conf' file found in the config folder!
 
-    You might try copying the default ./cryptmypi.conf file to the ${_CONFDIRNAME}/ directory, then attempt to run again.
-    Remember to edit the ${_CONFDIRNAME}/cryptmypi.conf with your desired settings.
+    Copy one of the directories in examples/ and edit its cryptmypi.conf.
 
 Exiting ...
 EOF
@@ -242,6 +231,26 @@ fi
 
 # Overriding _BLKDEV if _BLKDEV_OVERRIDE set
 [ -z "${_BLKDEV_OVERRIDE}" ] || _BLKDEV=${_BLKDEV_OVERRIDE}
+
+
+# Load the board description
+if [ -z "${_BOARD}" ]; then
+    echo "ERROR: _BOARD is not set in ${_CONFDIRNAME}/cryptmypi.conf."
+    echo "If this is a profile for cryptmypi 4.x: they do not work with 5.x, but 4.x is"
+    echo "still there, on the branch 4.x. To switch to it, type:"
+    echo "    git checkout 4.x"
+    echo "Exiting ..."
+    exit 1
+fi
+if [ ! -f "${_BASEDIR}/boards/${_BOARD}.conf" ]; then
+    echo "ERROR: No '${_BOARD}.conf' file found in ${_BASEDIR}/boards/. Exiting ..."
+    exit 1
+fi
+. "${_BASEDIR}/boards/${_BOARD}.conf"
+
+
+# The stages run in the build directory
+[[ "${_BLKDEV}" == /* ]] || _BLKDEV="${_CURRDIR}/${_BLKDEV}"
 
 
 # Configuration dependent variables
@@ -266,6 +275,7 @@ done
 # Validate All Preconditions
 ############################
 myhooks preconditions
+recipe_show
 
 
 ############################
@@ -279,66 +289,14 @@ stage1(){
 v${_VER}
 ###############################################################################
 EOF
-    function_exists "stage1_hooks" && {
-        echo ""
-        echo "--- Custom STAGE1 SELECTED"
-        function_summary stage1_hooks
-        echo ""
-        echo "--- Executing:"
-        stage1_hooks
-        echo ""
-    } || {
-        restore_output
-        while true
-        do
-            cat << EOF
-
-    1. Basic          (No encryption)
-    2. Encryption     (No remote unlock)
-    3. Complete       (Encryption + Dropbear)
-    4. Exit
-
-EOF
-
-            read -p "Enter choice [1 - 4] " _SELECTION
-            redirect_output
-            echo
-            case $_SELECTION in
-                1)  echo "--- Basic SELECTED: No encryption"
-                    stage1profile_noencryption
-                    break
-                    ;;
-                2)  echo "--- Encryption SELECTED"
-                    stage1profile_encryption
-                    break
-                    ;;
-                3)  echo "--- Complete SELECTED"
-                    stage1profile_complete
-                    break
-                    ;;
-                4)  break
-                    ;;
-                *)    echo -e "Invalid selection error ..." && sleep 2
-            esac
-        done
-
-
-    }
+    myhooks "stage1"
 }
 
 
 ############################
-# STAGE 2 Encrypt & Write SD
+# STAGE 2 Write
 ############################
 stage2(){
-    # Simple check for type of sdcard block device
-    if echo ${_BLKDEV} | grep -qs "mmcblk"
-    then
-        __PARTITIONPREFIX=p
-    else
-        __PARTITIONPREFIX=""
-    fi
-
     # Show Stage2 menu
     cat << EOF
 
@@ -352,14 +310,20 @@ EOF
     restore_output
     cat << EOF
 
-Cryptmypi will attempt to perform the following operations on the sdcard:
-    1. Partition and format the sdcard.
-    2. Create bootable sdcard with LUKS encrypted root partition.
+Cryptmypi will overwrite ${_BLKDEV} with:
+    - image:    ${_IMAGENAME}
+    - board:    ${_BOARD}${_MODEL:+, model ${_MODEL}}
+    - hostname: ${_HOSTNAME}
+    - encrypted: $([ -f "${_BUILDDIR}/encrypt" ] && echo yes || echo no)
+    - nuke password: $([ -s "${_BUILDDIR}/root${_NUKE_HASH}" ] && echo yes || echo no)
+    - unlock over the network: $([ -f "${_BUILDDIR}/root${_DROPBEAR_DIR}/authorized_keys" ] && echo yes || echo no)
 
 EOF
 
+    # Not written as "$_STAGE2_CONFIRM && { ... } || { ... }": the second part
+    # would also run, and confirm, if read fails (end of input, ctrl-d)
     local _CONTINUE
-    $_STAGE2_CONFIRM && {
+    if $_STAGE2_CONFIRM; then
         read -p "Press enter to continue."
 
         cat << EOF
@@ -370,7 +334,7 @@ has the wrong block device for your system.
 
 ******************** P l e a s e ************************
 Double check and know you have the correct block device
-that matches your sdcard.
+you want to overwrite.
 
 ##################### W A R N I N G #####################
   ** ** ** There is no undoing these actions! ** ** **
@@ -394,24 +358,16 @@ EOF
 
         echo -n ": "
         read _CONTINUE
-    } || {
+    else
         echo "STAGE2 confirmation set to FALSE: skipping confirmation"
         echo "STAGE2 will execute (assuming 'Yes, do as I say!' input) ..."
         _CONTINUE='Yes, do as I say!'
-    }
+    fi
 
     redirect_output
     case "${_CONTINUE}" in
         'Yes, do as I say!')
-            function_exists "stage2_hooks" && {
-                echo ""
-                echo "--- Custom STAGE2 SELECTED"
-                function_summary stage2_hooks
-                echo ""
-                echo "--- Executing:"
-                stage2_hooks
-                echo ""
-            } || myhooks "stage2"
+            myhooks "stage2"
             ;;
         *)
             restore_output
@@ -447,14 +403,7 @@ execute(){
 
 # Cleanup EXIT Trap
 cleanup(){
-    chroot_umount || true
-    umount ${_BLKDEV}* || true
-    umount /mnt/cryptmypi || {
-        umount -l /mnt/cryptmypi || true
-        umount -f /dev/mapper/crypt || true
-    }
-    [ -d /mnt/cryptmypi ] && rm -r /mnt/cryptmypi || true
-    cryptsetup luksClose crypt || true
+    image_cleanup
 }
 trap cleanup EXIT
 
@@ -470,38 +419,32 @@ main(){
         local _CONTINUE
         while true
         do
-            $_STAGE1_CONFIRM && {
-                echo "Rebuild? (y/N)"
-                read _CONTINUE
-                _CONTINUE=`echo "${_CONTINUE}" | sed -e 's/\(.*\)/\L\1/'`
-            } || {
-                echo "STAGE1 confirmation set to FALSE: skipping confirmation"
-                $_STAGE1_REBUILD && {
-                    echo "Default set as REBUILD. STAGE1 will be rebuilt ..."
-                    _CONTINUE='y'
-                } || {
-                    echo "Default set as SKIP REBUILD. Skipping STAGE1 ..."
-                    _CONTINUE='n'
-                }
-            }
+            if $_STAGE1_CONFIRM; then
+                read -p "Rebuild? (y/N) " _CONTINUE
+            elif $_STAGE1_REBUILD; then
+                echo "STAGE1 confirmation set to FALSE: STAGE1 will be rebuilt ..."
+                _CONTINUE='y'
+            else
+                echo "STAGE1 confirmation set to FALSE: Skipping STAGE1 ..."
+                _CONTINUE='n'
+            fi
 
             redirect_output
             echo ""
-            case "${_CONTINUE}" in
-                'y')
-                    $_RMBUILD_ONREBUILD && {
-                        echo "Removing current build files..."
-                        $_SIMULATE || rm -Rf ${_BUILDDIR}
-                    } || echo_warn "--keep_build_dir set: Not cleaning old build."
+            case "${_CONTINUE,,}" in
+                y|yes)
+                    echo "Removing current build files..."
+                    $_SIMULATE || rm -Rf ${_BUILDDIR}
                     execute "both"
                     break;
                     ;;
-                'n')
+                ''|n|no)
                     execute "stage2"
                     break;
                     ;;
                 *)
-                    echo "Invalid input."
+                    echo "Please answer y or n."
+                    restore_output
                     ;;
             esac
         done

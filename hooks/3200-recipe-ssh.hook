@@ -1,0 +1,47 @@
+#!/bin/bash
+set -e
+
+
+recipe_check_ssh
+
+
+if [ "${_SSH}" = "off" ]; then
+    echo_debug "Turning ssh off ..."
+    chroot_execute systemctl disable ssh
+else
+    echo_debug "Turning ssh on (${_SSH}) ..."
+    chroot_execute systemctl enable ssh
+fi
+
+
+# The key is also installed if ssh is off, so that it works once it is turned on
+if [ -n "${_SSH_KEYLINE}" ]; then
+    _HOME="${CHROOTDIR}/home/$(recipe_user)"
+    mkdir -p "${_HOME}/.ssh"
+    echo "${_SSH_KEYLINE}" >> "${_HOME}/.ssh/authorized_keys"
+    chmod 700 "${_HOME}/.ssh"
+    chmod 600 "${_HOME}/.ssh/authorized_keys"
+    chown -R 1000:1000 "${_HOME}/.ssh"
+fi
+
+
+_SSHCONF="${CHROOTDIR}/etc/ssh/sshd_config.d/10-cryptmypi.conf"
+rm -f "${_SSHCONF}"
+if [ "${_SSH}" = "keys" ]; then
+    mkdir -p "$(dirname "${_SSHCONF}")"
+    echo "# Only keys can be used to connect. Delete this file to allow passwords." > "${_SSHCONF}"
+    echo "PasswordAuthentication no" >> "${_SSHCONF}"
+    echo "KbdInteractiveAuthentication no" >> "${_SSHCONF}"
+fi
+
+
+case "${_SSH}" in
+    keys)     _TEXT="It is on. Only somebody with the right key can connect, for example support." ;;
+    password) _TEXT="It is on. Anybody who knows your password can connect from the same network." ;;
+    off)      _TEXT="It is off. Nobody can connect." ;;
+esac
+handover_section "REMOTE ACCESS (SSH)" <<EOF
+${_TEXT}
+To turn it off, type:         sudo systemctl disable --now ssh
+To turn it on, type:          sudo systemctl enable --now ssh
+EOF

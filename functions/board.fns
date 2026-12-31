@@ -1,0 +1,25 @@
+# Some boards are for more than one model, and the models need another boot loader
+# or boot menu entry. Checks _MODEL, and sets _MODEL_UBOOT and _MODEL_ENTRY
+board_check_model(){
+    local _NAME _UBOOT _ENTRY _TEXT
+    _MODEL_UBOOT=""
+    _MODEL_ENTRY=""
+    if [ -z "${_BOARD_MODELS}" ]; then
+        [ -n "${_MODEL}" ] || return 0
+        echo_error "ERROR: _MODEL is set, but the board ${_BOARD} has no models. Exiting ..."
+        exit 1
+    fi
+    while read -r _NAME _UBOOT _ENTRY _TEXT; do
+        if [ -n "${_NAME}" ] && [ "${_NAME}" = "${_MODEL}" ]; then
+            _MODEL_UBOOT="${_UBOOT}"
+            _MODEL_ENTRY="${_ENTRY}"
+            return 0
+        fi
+    done <<< "${_BOARD_MODELS}"
+    echo_error "ERROR: _MODEL is '${_MODEL}'. The board ${_BOARD} needs one of these:"
+    while read -r _NAME _UBOOT _ENTRY _TEXT; do
+        [ -z "${_NAME}" ] || printf '    %-10s %s\n' "${_NAME}" "${_TEXT}"
+    done <<< "${_BOARD_MODELS}"
+    echo_error "Set it in cryptmypi.conf. Exiting ..."
+    exit 1
+}

@@ -1,12 +1,18 @@
 myhooks(){
     local _HOOK=''
+    local _HOOKS=''
+    local _FOUND=false
     if [ ! -z "${1}" ]; then
         _HOOKOP="${1}"
         echo ""
         echo_info "Attempting to run ${_HOOKOP} hooks ..."
-        for _HOOK in ${_BASEDIR}/hooks/????-${_HOOKOP}*.hook
+        # The hook with exactly this name, otherwise all hooks of the group
+        _HOOKS=$(ls ${_BASEDIR}/hooks/????-${_HOOKOP}.hook 2> /dev/null) \
+            || _HOOKS=$(ls ${_BASEDIR}/hooks/????-${_HOOKOP}-*.hook 2> /dev/null) || true
+        for _HOOK in ${_HOOKS}
         do
             if [ -e ${_HOOK} ]; then
+                _FOUND=true
                 echo_info "- Calling $(basename ${_HOOK}) ..."
                 $_SIMULATE && {
                     echo "SKIPPING: Simulation mode active: Hook will not be executed."
@@ -15,8 +21,86 @@ myhooks(){
                 echo ""
             fi
         done
+        $_FOUND || {
+            echo_error "ERROR: There is no hook '${_HOOKOP}' in ${_BASEDIR}/hooks. Exiting ..."
+            exit 1
+        }
     else
         echo_error "Hook operations not specified! Stopping here."
         exit 1
+    fi
+}
+
+
+# Sets _RECIPEHOOKS to the hooks of _RECIPE in the order of their numbers, which
+# is not the order in which _RECIPE lists them
+recipe_order(){
+    local _NAME _FILES
+    _RECIPEHOOKS=""
+    for _NAME in ${_RECIPE}; do
+        _FILES=$(cd "${_BASEDIR}/hooks" && ls | grep -E "^[0-9]{4}-recipe-${_NAME}[.]hook$" || true)
+        if [ "$(echo "${_FILES}" | wc -w)" != "1" ]; then
+            echo_error "ERROR: _RECIPE has '${_NAME}', which needs exactly one file"
+            echo_error "hooks/NNNN-recipe-${_NAME}.hook. Found: ${_FILES:-none}. Exiting ..."
+            exit 1
+        fi
+        _RECIPEHOOKS="${_RECIPEHOOKS} ${_FILES}"
+    done
+    _RECIPEHOOKS=$(echo ${_RECIPEHOOKS} | tr ' ' '\n' | sort -u)
+}
+
+
+# Checks the recipe and shows what will run, before anything slow is started
+recipe_show(){
+    if function_exists "recipe_hooks"; then
+        if [ -n "${_RECIPE}" ]; then
+            echo_error "ERROR: Use _RECIPE or the function recipe_hooks in cryptmypi.conf, not both. Exiting ..."
+            exit 1
+        fi
+        echo_info "Recipe, in the order of the function recipe_hooks:"
+        function_summary recipe_hooks
+    elif [ -n "${_RECIPE}" ]; then
+        recipe_order
+        echo_info "Recipe, in the order of the hook numbers:"
+        echo "${_RECIPEHOOKS}" | sed 's/^/    /'
+    else
+        echo_warn "The recipe is empty, only the image will be written."
+    fi
+    if recipe_uses "locale"; then
+        recipe_check_locale
+    elif [ -n "${_LOCALE}${_TIMEZONE}${_KEYBOARD}" ]; then
+        recipe_setting_error "_LOCALE, _TIMEZONE, or _KEYBOARD is set, but the recipe does not use the hook 'locale'."
+    fi
+    if recipe_uses "user"; then recipe_check_user; fi
+    if recipe_uses "ssh"; then recipe_check_ssh; fi
+    if recipe_uses "packages"; then
+        recipe_check_packages
+    elif [ -n "${_PKGSINSTALL}${_PKGSPURGE}" ]; then
+        recipe_setting_error "_PKGSINSTALL or _PKGSPURGE is set, but the recipe does not use the hook 'packages'."
+    fi
+    if recipe_uses "nuke"; then
+        recipe_check_nuke
+    elif [ -n "${_LUKSNUKEPASSWD}" ]; then
+        # Nobody should count on something which is not there
+        recipe_setting_error "_LUKSNUKEPASSWD is set, but the recipe does not use the hook 'nuke'."
+    fi
+    if recipe_uses "dropbear"; then
+        recipe_check_dropbear
+    elif [ -n "${_UNLOCK_PUBKEY}" ]; then
+        recipe_setting_error "_UNLOCK_PUBKEY is set, but the recipe does not use the hook 'dropbear'."
+    fi
+}
+
+
+recipe_run(){
+    local _FILE
+    if function_exists "recipe_hooks"; then
+        recipe_hooks
+    else
+        recipe_order
+        for _FILE in ${_RECIPEHOOKS}; do
+            _FILE="${_FILE#????-}"
+            myhooks "${_FILE%.hook}"
+        done
     fi
 }

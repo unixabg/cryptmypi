@@ -1,0 +1,326 @@
+# Helpers for the stages, see docs/design-5.x.md
+
+# Loop devices attached by image_attach
+_IMAGE_LOOPS=""
+
+
+# Attaches an image file with its partitions, sets _IMAGE_LOOP
+image_attach(){
+    _IMAGE_LOOP=$(losetup --find --show --partscan "$@")
+    _IMAGE_LOOPS="${_IMAGE_LOOPS} ${_IMAGE_LOOP}"
+    image_settle "${_IMAGE_LOOP}"
+}
+
+
+image_detach(){
+    losetup -d "$1"
+    _IMAGE_LOOPS="${_IMAGE_LOOPS/ $1/}"
+}
+
+
+# Some Chromebooks have an internal drive which cannot be written at the
+# beginning, where the partition table is, and this mark in its place. Only the
+# second table at the end of the drive is used then.
+image_is_blocked(){
+    [ "$(dd if="$1" bs=512 skip=1 count=1 status=none | head -c 8 | tr -d '\0')" = "IGNOREME" ]
+}
+
+
+# Makes sure the partition devices of a disk are there
+image_settle(){
+    # partprobe cannot handle a disk with only the second table: it complains, and
+    # asks for a restart. image_partition has checked the partitions of such a disk.
+    image_is_blocked "$1" || partprobe "$1" || true
+    if command -v udevadm > /dev/null; then
+        udevadm settle || true
+    fi
+}
+
+
+# Partition device for a disk and a partition number: sdb 1 is sdb1, but
+# mmcblk0 1 is mmcblk0p1
+image_partdev(){
+    case "$1" in
+        *[0-9]) echo "${1}p${2}" ;;
+        *)      echo "${1}${2}" ;;
+    esac
+}
+
+
+# Partitions a disk like the image, with new ids and root as large as possible.
+# _BOARD_LAYOUT can move partitions: image_partition <disk> <base image>
+image_partition(){
+    local _ID _TABLE _MOVE _N _START _SIZE _DEV _SYS _OUT _BLOCKED=""
+    _ID=$(cat /proc/sys/kernel/random/uuid)
+    # The older kind of partition table (MBR) has a short id
+    ! sfdisk --dump "$2" | grep -q "^label: dos" || _ID="0x${_ID:0:8}"
+    _TABLE=$(sfdisk --dump "$2" | sed -e '/^last-lba:/d' -e "s/^label-id:.*/label-id: ${_ID}/" -e 's/, uuid=[^,]*//' \
+        -e "/^[^ ]*base.img${_BOARD_ROOTPART} :/s/size= *[0-9]*, //")
+    for _MOVE in ${_BOARD_LAYOUT}; do
+        IFS=: read -r _N _START _SIZE <<< "${_MOVE}"
+        _TABLE=$(sed "/^[^ ]*base.img${_N} :/s/start= *[0-9]*, size= *[0-9]*,/start=${_START}, size=${_SIZE},/" <<< "${_TABLE}")
+    done
+
+    if image_is_blocked "$1"; then
+        _BLOCKED="yes"
+        if ! grep -qw gpt /proc/cmdline; then
+            echo_error "ERROR: $1 only has a partition table at its end, and this system does not"
+            echo_error "look there. Start it with the kernel option gpt. Exiting ..."
+            exit 1
+        fi
+        echo_debug "The beginning of ${1} cannot be written. Errors about sector 0 are normal."
+        # The error is expected: it writes the second table, then fails with the
+        # first. If something else went wrong, it is found below.
+        _OUT=$(sfdisk --quiet --wipe always --wipe-partitions always --no-reread "$1" <<< "${_TABLE}" 2>&1) || true
+        blockdev --flushbufs "$1" || true
+        # not partprobe, see image_settle
+        blockdev --rereadpt "$1" || true
+        ! command -v udevadm > /dev/null || udevadm settle || true
+    else
+        sfdisk --quiet --wipe always --wipe-partitions always "$1" <<< "${_TABLE}"
+        image_settle "$1"
+    fi
+
+    # Does the disk have the new table, and does the system use it?
+    _TABLE=$(sfdisk --dump "$1" 2> /dev/null) || true
+    if ! grep -qi "^label-id: ${_ID}$" <<< "${_TABLE}"; then
+        [ -z "${_OUT}" ] || echo "${_OUT}"
+        echo_error "ERROR: The new partition table is not on $1. Exiting ..."
+        exit 1
+    fi
+    while read -r _DEV _START _SIZE; do
+        _SYS="/sys/class/block/$(basename "${_DEV}")"
+        if [ "$(cat "${_SYS}/start" "${_SYS}/size" 2> /dev/null | xargs)" != "${_START} ${_SIZE}" ]; then
+            echo_error "ERROR: This system does not see the new partition ${_DEV}. Restart it, then"
+            echo_error "try again. Exiting ..."
+            exit 1
+        fi
+        # 8 MiB
+        if [ -n "${_BLOCKED}" ] && [ "${_START}" -lt 16384 ]; then
+            echo_error "ERROR: ${_DEV} is in the part of $1 which cannot be written. Exiting ..."
+            exit 1
+        fi
+    done <<< "$(sed -n 's/^\([^ ]*\) : start= *\([0-9]*\), size= *\([0-9]*\),.*/\1 \2 \3/p' <<< "${_TABLE}")"
+}
+
+
+# Writes what the firmware of ARM Chromebooks starts, a signed kernel or u-boot,
+# to its partition: image_write_kernelpart <file>
+image_write_kernelpart(){
+    local _DEV
+    _DEV=$(image_partdev "${_DISK}" "${_BOARD_KERNELPART}")
+    if [ ! -f "$1" ] || [ "$(head -c 8 "$1" | tr -d '\0')" != "CHROMEOS" ]; then
+        echo_error "ERROR: $(basename "$1") is missing or not a signed kernel image. Exiting ..."
+        exit 1
+    fi
+    if [ "$(stat -c %s "$1")" -gt "$(blockdev --getsize64 "${_DEV}")" ]; then
+        echo_error "ERROR: $(basename "$1") does not fit in partition ${_BOARD_KERNELPART}. Exiting ..."
+        exit 1
+    fi
+    dd if="$1" of="${_DEV}" bs=1M conv=fsync status=none
+    # Nothing from before should be left to boot
+    dd if=/dev/zero of="$(image_partdev "${_DISK}" "${_BOARD_KERNELPART_TEST}")" bs=1M count=1 conv=fsync status=none
+}
+
+
+# Bytes which the root files need, without /boot and the swap file
+image_root_size(){
+    du -s --block-size=1 --exclude="$1/boot" "$1" | cut -f1
+}
+
+
+# Notes how much the root partition of the image uses, with compression and the
+# swap file, and how large the unpacked files are: image_note_space <mount point>
+image_note_space(){
+    local _USED
+    _USED=$(($(stat -f -c '(%b - %f) * %S' "$1")))
+    echo "${_USED} $(image_root_size "${_BUILDDIR}/root")" > "${_BUILDDIR}/rootspace"
+}
+
+
+# Stops if the files do not fit: image_check_space <size of the disk in bytes>
+# What the recipe added is counted without compression, nobody knows how well it
+# compresses. So there may be a bit more space than this expects, but not less.
+image_check_space(){
+    local _START _USED _BEFORE _ADDED _NEED _HAVE
+    # Builds from before this check
+    [ -f "${_BUILDDIR}/rootspace" ] || return 0
+    read -r _USED _BEFORE < "${_BUILDDIR}/rootspace"
+    _ADDED=$(($(image_root_size "${_BUILDDIR}/root") - _BEFORE))
+    [ "${_ADDED}" -gt 0 ] || _ADDED=0
+    # 10% for the filesystem itself, and 16 MiB for the header of LUKS
+    _NEED=$((_USED + _ADDED + _ADDED / 10))
+    [ ! -f "${_BUILDDIR}/encrypt" ] || _NEED=$((_NEED + 16 * 1024 * 1024))
+    # Root is the last partition, and 1 MiB is for the second partition table
+    _START=$(sfdisk --dump "${_BUILDDIR}/base.img" \
+        | sed -n "s/^[^ ]*base.img${_BOARD_ROOTPART} : start= *\([0-9]*\),.*/\1/p")
+    _HAVE=$(($1 - _START * 512 - 1024 * 1024))
+    echo_debug "The system needs up to $((_NEED / 1024 / 1024)) MiB, the root partition will have $((_HAVE / 1024 / 1024)) MiB."
+    if [ "${_NEED}" -gt "${_HAVE}" ]; then
+        echo_error "ERROR: The system may not fit on ${_BLKDEV}, nothing was written."
+        echo_error "The recipe added $((_ADDED / 1024 / 1024)) MiB to the image. Use a larger disk, or add less."
+        [[ "${_BLKDEV}" != *.img ]] \
+            || echo_error "For an image file, _OUTPUTSIZE in cryptmypi.conf can be larger, for example \"12G\"."
+        echo_error "Exiting ..."
+        exit 1
+    fi
+}
+
+
+# Creates a filesystem: <type> <partition device> [root]
+# It gets no label: everything uses the id, and with the labels of velvet-os a
+# velvet-os USB stick could mix up its partitions with the ones created here.
+image_mkfs(){
+    case "$1" in
+        vfat)  mkfs.vfat -F 32 "$2" > /dev/null ;;
+        ext4)
+            if [ "$3" = "root" ]; then
+                mkfs.ext4 -q -F "$2"
+            else
+                # no journal: fewer writes on sd cards and usb sticks
+                mkfs.ext4 -q -F -O ^has_journal "$2"
+            fi
+            ;;
+        btrfs) mkfs.btrfs --quiet --force -m single "$2" ;;
+        *)
+            echo_error "ERROR: Unknown filesystem type '$1' in boards/${_BOARD}.conf. Exiting ..."
+            exit 1
+            ;;
+    esac
+}
+
+
+# Copies the files of a boot partition: <type> <from> <to> [rsync options]
+image_copy_boot(){
+    local _TYPE="$1" _FROM="$2" _TO="$3"
+    shift 3
+    if [ "${_TYPE}" = "vfat" ]; then
+        # vfat has no owners, permissions, or links
+        rsync -rt "$@" "${_FROM}/" "${_TO}/"
+    else
+        rsync -aHAXS --numeric-ids "$@" "${_FROM}/" "${_TO}/"
+    fi
+}
+
+
+# Asks for a new passphrase, sets _PASSPHRASE
+image_ask_passphrase(){
+    local _AGAIN
+    echo ""
+    echo_info "Choose the passphrase for the encrypted disk. It is asked at every start."
+    [ ! -f "${_BUILDDIR}/keyboard" ] \
+        || echo_warn "Then the keyboard is \"$(cat "${_BUILDDIR}/keyboard")\". If this one is different, only use keys which are the same."
+    echo_info "Without it nobody can read the data again, including you."
+    while true; do
+        read -rs -p "Passphrase: " _PASSPHRASE; echo ""
+        if [ "${#_PASSPHRASE}" -lt 8 ]; then
+            echo_warn "Use at least 8 characters."
+            continue
+        fi
+        # Other characters may not be on the keyboard layout used at start
+        if [[ "${_PASSPHRASE}" == *[!\ -~]* ]]; then
+            echo_warn "Use only letters without accents, digits, spaces, and common symbols."
+            continue
+        fi
+        # With the same one the first start would erase the disk
+        if nuke_matches "${_BUILDDIR}/root" "${_PASSPHRASE}"; then
+            echo_warn "This is the nuke password. Choose another passphrase."
+            continue
+        fi
+        read -rs -p "Again:      " _AGAIN; echo ""
+        [ "${_PASSPHRASE}" != "${_AGAIN}" ] || return 0
+        echo_warn "The passphrases are not the same."
+    done
+}
+
+
+# Encrypts a partition with _PASSPHRASE and opens it, sets _LUKSUUID and _LUKSNAME
+image_luks_create(){
+    # The memory limit is for machines with only 2 GB: they have to be able to
+    # open a disk which was written on a larger machine
+    printf '%s' "${_PASSPHRASE}" | cryptsetup luksFormat --batch-mode --type luks2 \
+        --pbkdf-memory 524288 --key-file - "$1"
+    _LUKSUUID=$(cryptsetup luksUUID "$1")
+    # The name is unique too, this machine may have an encrypted disk itself
+    _LUKSNAME="luks-${_LUKSUUID}"
+    printf '%s' "${_PASSPHRASE}" | cryptsetup open --type luks2 --allow-discards \
+        --key-file - "$1" "${_LUKSNAME}"
+    _PASSPHRASE=""
+}
+
+
+image_luks_close(){
+    cryptsetup close "${_LUKSNAME}"
+    _LUKSNAME=""
+}
+
+
+# Mounts what programs in the chroot need and sets CHROOTDIR
+image_chroot_mount(){
+    export CHROOTDIR="$1"
+    mount --bind /dev "${CHROOTDIR}/dev"
+    mount --make-private "${CHROOTDIR}/dev"
+    mount --bind /dev/pts "${CHROOTDIR}/dev/pts"
+    mount -t sysfs sysfs "${CHROOTDIR}/sys"
+    mount -t proc proc "${CHROOTDIR}/proc"
+}
+
+
+# Unmounts, but gives other programs some time to let go: a desktop for example
+# looks at everything which is mounted
+image_umount(){
+    local _TRY
+    for _TRY in 1 2 3 4 5 6 7 8 9 10; do
+        umount "$1" 2> /dev/null && return
+        sleep 1
+    done
+    umount "$1"
+}
+
+
+image_chroot_umount(){
+    local _DIR
+    for _DIR in proc sys dev/pts dev; do
+        # There is nothing to lose in these, so they can also be detached while
+        # they are in use
+        image_umount "${CHROOTDIR}/${_DIR}" || umount -l "${CHROOTDIR}/${_DIR}"
+    done
+    export CHROOTDIR=""
+}
+
+
+# Makes an fstab entry use a filesystem id: <fstab> <mount point> <uuid>
+image_fstab_uuid(){
+    awk -v dir="$2" -v uuid="$3" '
+        $1 !~ /^#/ && $2 == dir { $1 = "UUID=" uuid; found = 1 }
+        { print }
+        END { exit !found }' "$1" > "$1.new" || {
+        echo_error "ERROR: No entry for $2 in $1. Exiting ..."
+        exit 1
+    }
+    cat "$1.new" > "$1"
+    rm "$1.new"
+}
+
+
+# Lists everything mounted below the build directory, last mounted first
+image_mounts(){
+    awk -v dir="${_BUILDDIR}/" 'index($2, dir) == 1 { print $2 }' /proc/mounts | tac
+}
+
+
+# Called on exit, also after an error. It only touches mounts below the build
+# directory and loop devices attached by this run.
+image_cleanup(){
+    local _ITEM
+    cd /
+    for _ITEM in $(image_mounts); do
+        umount "${_ITEM}" || umount -l "${_ITEM}" || true
+    done
+    if [ -n "${_LUKSNAME}" ]; then
+        cryptsetup close "${_LUKSNAME}" || true
+    fi
+    for _ITEM in ${_IMAGE_LOOPS}; do
+        losetup -d "${_ITEM}" || true
+    done
+}

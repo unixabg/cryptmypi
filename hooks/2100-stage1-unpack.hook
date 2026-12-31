@@ -1,0 +1,59 @@
+#!/bin/bash
+set -e
+
+
+# base.img stays in the build directory: the write stage needs its partition
+# table.
+echo_debug "Extracting ${_IMAGENAME} ..."
+case "${_IMAGENAME}" in
+    *.img.xz) xz --decompress --stdout "${_IMAGEDIR}/${_IMAGENAME}" > "${_BUILDDIR}/base.img" ;;
+    *.img.gz) gzip --decompress --stdout "${_IMAGEDIR}/${_IMAGENAME}" > "${_BUILDDIR}/base.img" ;;
+    *.img)    cp --sparse=always "${_IMAGEDIR}/${_IMAGENAME}" "${_BUILDDIR}/base.img" ;;
+    *)
+        echo_error "ERROR: ${_IMAGENAME} is not an .img, .img.xz, or .img.gz file. Exiting ..."
+        exit 1
+        ;;
+esac
+
+
+mkdir "${_BUILDDIR}/root" "${_BUILDDIR}/mount"
+image_attach --read-only "${_BUILDDIR}/base.img"
+
+
+# Images which are converted later have other partition numbers than the board
+_IMAGE_ROOTPART="${_BOARD_IMAGE_ROOTPART:-${_BOARD_ROOTPART}}"
+_IMAGE_EFIPART="${_BOARD_IMAGE_EFIPART:-${_BOARD_EFIPART}}"
+
+
+echo_debug "Copying the root files ..."
+mount -o ro "$(image_partdev ${_IMAGE_LOOP} ${_IMAGE_ROOTPART})" "${_BUILDDIR}/mount"
+# The swap file is made again when writing, it cannot simply be copied on btrfs
+if [ -f "${_BUILDDIR}/mount/swap/file.0" ]; then
+    stat -c %s "${_BUILDDIR}/mount/swap/file.0" > "${_BUILDDIR}/swapsize"
+fi
+rsync -aHAXS --numeric-ids --exclude=/swap/file.0 "${_BUILDDIR}/mount/" "${_BUILDDIR}/root/"
+# The write stage uses this to tell if everything fits
+image_note_space "${_BUILDDIR}/mount"
+image_umount "${_BUILDDIR}/mount"
+
+
+# Without a partition for it, /boot was already copied with the root files
+if [ -z "${_BOARD_CONVERT}" ]; then
+    echo_debug "Copying the boot files ..."
+    mount -o ro "$(image_partdev ${_IMAGE_LOOP} ${_BOARD_BOOTPART})" "${_BUILDDIR}/mount"
+    image_copy_boot "${_BOARD_BOOTFS}" "${_BUILDDIR}/mount" "${_BUILDDIR}/root/boot" --exclude=/lost+found
+    image_umount "${_BUILDDIR}/mount"
+fi
+
+
+if [ -n "${_IMAGE_EFIPART}" ]; then
+    echo_debug "Copying the EFI files ..."
+    mount -o ro "$(image_partdev ${_IMAGE_LOOP} ${_IMAGE_EFIPART})" "${_BUILDDIR}/mount"
+    mkdir -p "${_BUILDDIR}/root/boot/efi"
+    image_copy_boot vfat "${_BUILDDIR}/mount" "${_BUILDDIR}/root/boot/efi"
+    image_umount "${_BUILDDIR}/mount"
+fi
+
+
+image_detach "${_IMAGE_LOOP}"
+rmdir "${_BUILDDIR}/mount"

@@ -1,0 +1,39 @@
+#!/bin/bash
+set -e
+
+
+# Sets a nuke password: typed instead of the disk passphrase it erases the keys
+# of the encrypted disk. The prompt belongs to the package of Debian.
+
+
+recipe_check_nuke
+
+
+echo_debug "Installing the nuke password ..."
+recipe_install_boot cryptsetup-nuke-password
+
+
+# Not with debconf like in 4.x, it changes some characters. The initramfs with
+# the password in it is created when writing.
+_HASHFILE="${CHROOTDIR}${_NUKE_HASH}"
+mkdir -p "$(dirname "${_HASHFILE}")"
+rm -f "${_HASHFILE}"
+( umask 077; printf '%s' "${_LUKSNUKEPASSWD}" \
+    | chroot_execute "${_NUKE_CRYPT}" --generate > "${_HASHFILE}" )
+nuke_matches "${CHROOTDIR}" "${_LUKSNUKEPASSWD}" || {
+    echo_error "ERROR: The nuke password could not be set. Exiting ..."
+    exit 1
+}
+
+
+install -D -m 755 "${_BASEDIR}/files/target/cryptmypi-nuke" "${CHROOTDIR}/usr/local/bin/cryptmypi-nuke"
+
+
+handover_section "NUKE PASSWORD: ERASES THE COMPUTER" <<EOF
+Nuke password:                ${_LUKSNUKEPASSWD}
+If you type it instead of the disk passphrase when the computer starts, your
+files are lost for good. It does not ask first. Nobody can undo it.
+Do not use it as a password for anything else.
+To change it, type:           cryptmypi-nuke
+To remove it, type:           cryptmypi-nuke --remove
+EOF

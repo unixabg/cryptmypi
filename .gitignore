@@ -4,7 +4,6 @@ build/
 
 # File caches
 files/images/
-files/cache/
 
 # Keyfiles
 id_rsa
@@ -21,6 +20,9 @@ personal/
 # Other genral files
 *.zip
 
-# Experimental hooks
-hooks/0000-experimental-driver-rtl8188eu.hook
-hooks/0000-experimental-initramfs-v2wifi.hook
+# Images written with --device <name>.img
+*.img
+
+# Page for the owner of the machine, with the password in it
+handover.txt
+unlock_known_hosts

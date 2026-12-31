@@ -1,0 +1,34 @@
+#!/bin/bash
+set -e
+
+
+# Encrypts the root partition. The encryption itself is created by the write
+# stage on the target disk, so that every machine gets its own key.
+
+
+command -v cryptsetup > /dev/null || {
+    echo_error "ERROR: 'cryptsetup' was not found. On Debian based systems install it with:"
+    echo_error "  apt install cryptsetup"
+    exit 1
+}
+
+
+# This makes the initramfs ask for the passphrase, velvet-os images have it
+if [ ! -e "${CHROOTDIR}/usr/share/initramfs-tools/hooks/cryptroot" ]; then
+    recipe_install_boot cryptsetup-initramfs
+fi
+
+
+install -D -m 755 "${_BASEDIR}/files/target/cryptmypi-passphrase" "${CHROOTDIR}/usr/local/bin/cryptmypi-passphrase"
+
+
+handover_fact "Disk passphrase" "______________________________"
+handover_section "CHANGE YOUR DISK PASSPHRASE" <<EOF
+You need it every time the computer starts.
+Open a terminal and type:     cryptmypi-passphrase
+If you forget it, your files cannot be recovered. Nobody can help.
+EOF
+
+
+touch "${_BUILDDIR}/encrypt"
+echo_debug "The root partition will be encrypted. The passphrase is asked when writing."

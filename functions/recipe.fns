@@ -1,0 +1,317 @@
+# Helpers for the recipe hooks
+
+
+# True if the recipe uses a hook: recipe_uses <name>
+recipe_uses(){
+    if function_exists "recipe_hooks"; then
+        declare -f recipe_hooks | grep -qE "recipe-$1([^a-z0-9-]|$)"
+    else
+        [[ " $(echo ${_RECIPE}) " == *" $1 "* ]]
+    fi
+}
+
+
+recipe_setting_error(){
+    echo_error "ERROR: $1"
+    echo_error "Change it in cryptmypi.conf. Exiting ..."
+    exit 1
+}
+
+
+recipe_check_user(){
+    [[ "${_USERNAME}" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] \
+        || recipe_setting_error "_USERNAME needs small letters, digits, -, and _ only, and a letter first."
+    [ -n "${_USERPASSWD}" ] \
+        || recipe_setting_error "_USERPASSWD is empty, but the recipe uses the hook 'user'."
+    [ "${#_USERPASSWD}" -ge 8 ] && [ "${_USERPASSWD}" != "changeme" ] \
+        || recipe_setting_error "_USERPASSWD needs at least 8 characters, and not 'changeme'."
+    [[ "${_USERPASSWD}" != *[!\ -~]* ]] \
+        || recipe_setting_error "_USERPASSWD can only have letters without accents, digits, spaces, and common symbols."
+}
+
+
+# Only checks how the names are written. The hook checks if the image knows them.
+recipe_check_locale(){
+    [[ -z "${_LOCALE}" || "${_LOCALE}" =~ ^[a-z]{2,3}_[A-Z]{2}(\.UTF-8)?(@[a-z]+)?$ ]] \
+        || recipe_setting_error "_LOCALE is \"${_LOCALE}\", but it has to look like en_US.UTF-8."
+    [[ -z "${_TIMEZONE}" || "${_TIMEZONE}" =~ ^[A-Z][A-Za-z0-9_+-]*(/[A-Z][A-Za-z0-9_+-]*)*$ ]] \
+        || recipe_setting_error "_TIMEZONE is \"${_TIMEZONE}\", but it has to look like America/Chicago."
+    [[ -z "${_KEYBOARD}" || "${_KEYBOARD}" =~ ^[a-z]+(\([A-Za-z0-9_-]+\))?$ ]] \
+        || recipe_setting_error "_KEYBOARD is \"${_KEYBOARD}\", but it has to look like us or us(intl)."
+}
+
+
+# Sets _LAYOUT and _VARIANT: us(intl) is the layout us with the variant intl
+keyboard_split(){
+    _LAYOUT="${_KEYBOARD%%(*}"
+    _VARIANT=""
+    [[ "${_KEYBOARD}" != *"("* ]] || { _VARIANT="${_KEYBOARD#*(}"; _VARIANT="${_VARIANT%)}"; }
+}
+
+
+# True if a layout and its variant are in a list of keyboards: keyboard_known <file>
+keyboard_known(){
+    awk -v layout="${_LAYOUT}" -v variant="${_VARIANT}" '
+        $1 == "!" { part = $2; next }
+        part == "layout" && $1 == layout { l = 1 }
+        part == "variant" && $1 == variant && $2 == layout ":" { v = 1 }
+        END { exit !(l && (variant == "" || v)) }' "$1"
+}
+
+
+# Sets _KEYLINE to the public key in a setting: recipe_read_pubkey <setting>
+recipe_read_pubkey(){
+    local _FILE="${!1}"
+    # With sudo ~ would be the home directory of root
+    [[ "${_FILE}" != "~/"* ]] || _FILE="${_USER_HOME}/${_FILE:2}"
+    if [ -f "${_FILE}" ]; then
+        _KEYLINE=$(cat "${_FILE}")
+    else
+        _KEYLINE="${!1}"
+    fi
+    [[ "${_KEYLINE}" =~ ^(ssh-ed25519|ssh-rsa|ecdsa-sha2-[a-z0-9-]+|sk-[a-z0-9@.-]+)\ [A-Za-z0-9+/=]+ ]] \
+        || recipe_setting_error "$1 is not a public key and not the name of a file with one (.pub)."
+    [[ "${_KEYLINE}" != *$'\n'* ]] \
+        || recipe_setting_error "$1 has more than one line, but it has to be exactly one key."
+    # Keep the key itself: the build changes the directory, and then the name of the
+    # file may not be right anymore
+    printf -v "$1" '%s' "${_KEYLINE}"
+}
+
+
+# Also sets _SSH_KEYLINE to the public key
+recipe_check_ssh(){
+    _SSH_KEYLINE=""
+    case "${_SSH}" in
+        password|keys|off) ;;
+        *) recipe_setting_error "_SSH is \"${_SSH}\", but it has to be password, keys, or off." ;;
+    esac
+    if [ -n "${_SSH_PUBKEY}" ]; then
+        recipe_read_pubkey _SSH_PUBKEY
+        _SSH_KEYLINE="${_KEYLINE}"
+    fi
+    [ "${_SSH}" != "keys" ] || [ -n "${_SSH_KEYLINE}" ] \
+        || recipe_setting_error "_SSH is \"keys\", but _SSH_PUBKEY is empty. Nobody could connect."
+}
+
+
+# Files of the Debian package cryptsetup-nuke-password
+_NUKE_HASH="/etc/cryptsetup-nuke-password/password_hash"
+_NUKE_CRYPT="/usr/lib/cryptsetup-nuke-password/crypt"
+
+
+recipe_check_nuke(){
+    recipe_uses "encrypt" \
+        || recipe_setting_error "The recipe uses the hook 'nuke', but not 'encrypt'."
+    [ "${#_LUKSNUKEPASSWD}" -ge 8 ] \
+        || recipe_setting_error "_LUKSNUKEPASSWD needs at least 8 characters."
+    [[ "${_LUKSNUKEPASSWD}" != *[!\ -~]* ]] \
+        || recipe_setting_error "_LUKSNUKEPASSWD can only have letters without accents, digits, spaces, and common symbols."
+    # Easily typed at the wrong prompt
+    [ "${_LUKSNUKEPASSWD}" != "${_USERPASSWD}" ] \
+        || recipe_setting_error "_LUKSNUKEPASSWD is the same as _USERPASSWD. One mistake would erase the disk."
+}
+
+
+# True if a system has this nuke password: nuke_matches <root directory> <password>
+nuke_matches(){
+    [ -s "$1${_NUKE_HASH}" ] || return 1
+    printf '%s' "$2" | chroot "$1" "${_NUKE_CRYPT}" --check "$(cat "$1${_NUKE_HASH}")"
+}
+
+
+# Where the Debian package dropbear-initramfs has its files, and the port to use
+_DROPBEAR_DIR="/etc/dropbear/initramfs"
+_UNLOCK_PORT="2222"
+
+
+# Also sets _UNLOCK_KEYLINE to the public key
+recipe_check_dropbear(){
+    recipe_uses "encrypt" \
+        || recipe_setting_error "The recipe uses the hook 'dropbear', but not 'encrypt'."
+    [ -n "${_UNLOCK_PUBKEY}" ] \
+        || recipe_setting_error "The recipe uses the hook 'dropbear', but _UNLOCK_PUBKEY is empty. Nobody could connect."
+    recipe_read_pubkey _UNLOCK_PUBKEY
+    _UNLOCK_KEYLINE="${_KEYLINE}"
+}
+
+
+# Creates the host key of a disk, and keeps the public half next to the recipe, so
+# that ssh can check that it is the right machine: dropbear_hostkey <root directory>
+dropbear_hostkey(){
+    local _KEY="${_DROPBEAR_DIR}/dropbear_ed25519_host_key" _PUBLIC
+    chroot "$1" dropbearkey -t ed25519 -f "${_KEY}" > /dev/null 2>&1
+    _PUBLIC=$(chroot "$1" dropbearkey -y -f "${_KEY}" | grep "^ssh-ed25519 " | cut -d' ' -f1,2)
+    if [ -z "${_PUBLIC}" ]; then
+        echo_error "ERROR: The host key for unlocking over the network could not be created. Exiting ..."
+        exit 1
+    fi
+    # The address is not known, so ssh looks for this name instead
+    echo "$(cat "$1/etc/hostname")-unlock ${_PUBLIC}" > "${_CONFDIR}/unlock_known_hosts"
+}
+
+
+dropbear_show(){
+    [ -f "${_BUILDDIR}/root${_DROPBEAR_DIR}/authorized_keys" ] || return 0
+    echo_info "To unlock this disk over the network, with a cable connected:"
+    echo "    ssh -i UNLOCK-KEY -p ${_UNLOCK_PORT} -o HostKeyAlias=$(cat "${_BUILDDIR}/root/etc/hostname")-unlock -o UserKnownHostsFile=${_CONFDIR}/unlock_known_hosts root@ADDRESS"
+}
+
+
+# Prepares the image for apt. The initramfs is not created now, but when writing:
+# on Chromebooks with a kernel partition a new initramfs would also be written to
+# the disk of the machine this runs on.
+recipe_apt_begin(){
+    local _CONF="${CHROOTDIR}/etc/initramfs-tools/update-initramfs.conf"
+    local _DNS="${CHROOTDIR}/etc/resolv.conf"
+    local _POLICY="${CHROOTDIR}/usr/sbin/policy-rc.d"
+    mv "${_CONF}" "${_CONF}.cryptmypi"
+    echo "update_initramfs=no" > "${_CONF}"
+    # The image may have none, or a link to a file which only exists once it runs
+    if [ -e "${_DNS}" ] || [ -L "${_DNS}" ]; then
+        mv "${_DNS}" "${_DNS}.cryptmypi"
+    fi
+    cp -L /etc/resolv.conf "${_DNS}"
+    # Services would start on the machine this runs on
+    if [ -e "${_POLICY}" ] || [ -L "${_POLICY}" ]; then
+        mv "${_POLICY}" "${_POLICY}.cryptmypi"
+    fi
+    printf '#!/bin/sh\nexit 101\n' > "${_POLICY}"
+    chmod 755 "${_POLICY}"
+
+    chroot_execute apt-get update
+}
+
+
+# Puts back what recipe_apt_begin changed, and deletes the downloaded packages
+recipe_apt_end(){
+    local _FILE
+    chroot_execute apt-get clean
+    for _FILE in usr/sbin/policy-rc.d etc/resolv.conf etc/initramfs-tools/update-initramfs.conf; do
+        _FILE="${CHROOTDIR}/${_FILE}"
+        rm "${_FILE}"
+        if [ -e "${_FILE}.cryptmypi" ] || [ -L "${_FILE}.cryptmypi" ]; then
+            mv "${_FILE}.cryptmypi" "${_FILE}"
+        fi
+    done
+}
+
+
+# apt-get without questions, it keeps settings which were changed:
+# recipe_apt <command> <packages>
+recipe_apt(){
+    chroot_execute env DEBIAN_FRONTEND=noninteractive apt-get -y -o Acquire::Retries=3 \
+        -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
+}
+
+
+# Installs packages which add something to the initramfs
+recipe_install_boot(){
+    recipe_apt_begin
+    ( export DEBIAN_FRONTEND=noninteractive; chroot_pkginstall "$@" )
+    recipe_apt_end
+}
+
+
+# Also puts the names in _PKGSINSTALL and _PKGSPURGE on one line
+recipe_check_packages(){
+    local _SETTING _NAME _NAMES
+    for _SETTING in _PKGSINSTALL _PKGSPURGE; do
+        # Not split by the shell: a * would become names of files
+        read -r -d '' -a _NAMES <<< "${!_SETTING}" || true
+        for _NAME in "${_NAMES[@]}"; do
+            # apt would remove a package if there is a - at the end
+            [[ "${_NAME}" =~ ^[a-z0-9][a-z0-9+.-]*[a-z0-9+.]$ ]] \
+                || recipe_setting_error "${_SETTING} has \"${_NAME}\", which is not the name of a package."
+            [[ "${_NAME}" != linux-image* ]] \
+                || recipe_setting_error "${_SETTING} has ${_NAME}, but recipes cannot change the kernel."
+        done
+        printf -v "${_SETTING}" '%s' "${_NAMES[*]}"
+    done
+    for _NAME in ${_PKGSINSTALL}; do
+        [[ " ${_PKGSPURGE} " != *" ${_NAME} "* ]] \
+            || recipe_setting_error "${_NAME} is in _PKGSINSTALL and in _PKGSPURGE."
+    done
+}
+
+
+# Stops if apt does not know a package, and shows all of them at once:
+# packages_check_names <packages>
+packages_check_names(){
+    local _KNOWN _NAME _UNKNOWN=""
+    _KNOWN=$(chroot_execute env LC_ALL=C apt-cache policy "$@" \
+        | awk '/^[^ ]/ { name = $1; sub(/:$/, "", name) }
+               $1 == "Candidate:" && $2 != "(none)" { print name }')
+    for _NAME in "$@"; do
+        grep -qxF -- "${_NAME}" <<< "${_KNOWN}" || _UNKNOWN="${_UNKNOWN} ${_NAME}"
+    done
+    [ -z "${_UNKNOWN}" ] || recipe_setting_error "The image has no packages with these names:${_UNKNOWN}"
+}
+
+
+# Asks apt what it would do, and stops if it would remove a package which is not in
+# _PKGSPURGE, or change the kernel: packages_check_changes <command> <packages>
+packages_check_changes(){
+    local _PLAN _NAME _OTHERS=""
+    _PLAN=$(chroot_execute env LC_ALL=C apt-get -s "$@" 2>&1) || {
+        echo "${_PLAN}"
+        echo_error "ERROR: apt cannot $1 these packages, see above. Exiting ..."
+        exit 1
+    }
+    if grep -E "^(Inst|Remv|Purg) linux-image" <<< "${_PLAN}"; then
+        recipe_setting_error "To $1 these packages apt would change the kernel, recipes cannot do that."
+    fi
+    for _NAME in $(awk '$1 == "Remv" || $1 == "Purg" { sub(/:.*/, "", $2); print $2 }' <<< "${_PLAN}" | sort -u); do
+        [[ " ${_PKGSPURGE} " == *" ${_NAME} "* ]] || _OTHERS="${_OTHERS} ${_NAME}"
+    done
+    if [ -n "${_OTHERS}" ]; then
+        echo_error "ERROR: To $1 $(shift; echo "$*"), apt would also remove:${_OTHERS}"
+        recipe_setting_error "If that is what you want, add them to _PKGSPURGE."
+    fi
+}
+
+
+# Name of the user which came with the image, or what it was renamed to
+recipe_user(){
+    awk -F: '$3 == 1000 { print $1 }' "${CHROOTDIR}/etc/passwd"
+}
+
+
+# The hooks collect what the owner of the machine has to know. It is kept with
+# the build, so that it is right also if cryptmypi.conf is changed later.
+
+# A line in the table at the top: handover_fact <name> <value>
+handover_fact(){
+    ( umask 077; printf '  %-18s%s\n' "$1:" "$2" >> "${_BUILDDIR}/handover.facts" )
+}
+
+
+# A section, with the text from stdin: handover_section <title>
+handover_section(){
+    ( umask 077; { echo ""; echo "$1"; sed 's/^\(.\)/  \1/'; } >> "${_BUILDDIR}/handover.sections" )
+}
+
+
+# Writes handover.txt: 80 columns and only ASCII, any printer can print it
+handover_write(){
+    [ -f "${_BUILDDIR}/handover.facts" ] || return 0
+    rm -f "${_CONFDIR}/handover.txt"
+    ( umask 077; {
+        printf '%-60s%s\n\n' "YOUR COMPUTER" "$(date +%Y-%m-%d)"
+        printf '  %-18s%s\n' "Computer name:" "$(cat "${_BUILDDIR}/root/etc/hostname")"
+        cat "${_BUILDDIR}/handover.facts"
+        [ ! -f "${_BUILDDIR}/handover.sections" ] || cat "${_BUILDDIR}/handover.sections"
+        echo ""
+        echo "UPDATES"
+        echo "  To install updates, also for security, open a terminal and type:"
+        echo "      sudo apt update && sudo apt full-upgrade"
+        if [ -z "${_BOARD_KERNEL_APT}" ]; then
+            echo "  On this computer it does not update the kernel, the core of the system."
+            echo "  Ask the person who gave you this computer for a newer one now and then."
+        fi
+        echo ""
+        echo "Please change your passwords, then destroy this page."
+    } > "${_CONFDIR}/handover.txt" )
+    echo_info "The page for the owner is ${_CONFDIR}/handover.txt"
+    echo_warn "It has the password in it. Print it, for example with sudo lp, then delete it."
+}

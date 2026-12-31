@@ -1,0 +1,40 @@
+#!/bin/bash
+set -e
+
+
+recipe_check_user
+
+
+_OLDNAME=$(recipe_user)
+if [ -z "${_OLDNAME}" ]; then
+    echo_error "ERROR: The image has no user with the id 1000. Exiting ..."
+    exit 1
+fi
+
+
+if [ "${_OLDNAME}" != "${_USERNAME}" ]; then
+    if grep -q "^${_USERNAME}:" "${CHROOTDIR}/etc/passwd" "${CHROOTDIR}/etc/group"; then
+        echo_error "ERROR: The name '${_USERNAME}' is already used by the system. Exiting ..."
+        exit 1
+    fi
+    echo_debug "Renaming the user ${_OLDNAME} to ${_USERNAME} ..."
+    chroot_execute groupmod -n "${_USERNAME}" "${_OLDNAME}"
+    chroot_execute usermod -l "${_USERNAME}" -c "${_USERNAME}" -d "/home/${_USERNAME}" -m "${_OLDNAME}"
+    sed -i "s/^${_OLDNAME}:/${_USERNAME}:/" "${CHROOTDIR}/etc/subuid" "${CHROOTDIR}/etc/subgid"
+    # velvet-os has the home directory in the settings of the panel, without it
+    # the panel uses the one of the user
+    for _FILE in "${CHROOTDIR}"/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml; do
+        [ ! -f "${_FILE}" ] || sed -i "/base-directory.*\"\/home\/${_OLDNAME}\"/d" "${_FILE}"
+    done
+fi
+
+
+echo_debug "Setting the password of ${_USERNAME} ..."
+printf '%s:%s\n' "${_USERNAME}" "${_USERPASSWD}" | chroot "${CHROOTDIR}" chpasswd
+
+
+handover_fact "User name" "${_USERNAME}"
+handover_fact "Password" "${_USERPASSWD}"
+handover_section "CHANGE YOUR PASSWORD" <<EOF
+Open a terminal and type:     passwd
+EOF
