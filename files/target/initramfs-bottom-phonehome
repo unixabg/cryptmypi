@@ -1,0 +1,11 @@
+#!/bin/sh
+# Hangs up once the disk is unlocked. Installed by recipe-phonehome.
+[ "$1" != "prereqs" ] || exit 0
+
+_PID=$(cat /run/cryptmypi-phonehome.pid 2> /dev/null) || exit 0
+kill -9 "${_PID}" 2> /dev/null
+for _CHILD in $(pidof dbclient); do
+    kill "${_CHILD}" 2> /dev/null
+done
+rm -f /run/cryptmypi-phonehome.pid
+exit 0

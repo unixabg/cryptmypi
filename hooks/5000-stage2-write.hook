@@ -136,6 +136,7 @@ if [ -f "${_BUILDDIR}/encrypt" ]; then
         # Nobody may be there to do that.
         _CRYPTOPTS="${_CRYPTOPTS},tries=0"
         dropbear_hostkey "${_TARGET}"
+        [ ! -d "${_TARGET}${_PHONEHOME_DIR}" ] || phonehome_key "${_TARGET}"
     fi
     echo "${_LUKSNAME} UUID=${_LUKSUUID} none ${_CRYPTOPTS}" >> "${_TARGET}/etc/crypttab"
     for _KERNEL in $(ls "${_TARGET}/boot" | sed -n 's/^initrd.img-//p' | grep -v '[.]old$'); do
@@ -154,6 +155,16 @@ if [ -f "${_BUILDDIR}/encrypt" ]; then
                 echo "${_FILES}" | grep "${_FILE}$" > /dev/null || {
                     echo_error "ERROR: The initramfs of ${_KERNEL} has no ${_FILE}, unlocking"
                     echo_error "over the network would not work. Exiting ..."
+                    exit 1
+                }
+            done
+        fi
+        if [ -d "${_TARGET}${_PHONEHOME_DIR}" ]; then
+            _FILES=$(chroot_execute lsinitramfs "/boot/initrd.img-${_KERNEL}")
+            for _FILE in bin/dbclient "${_PHONEHOME_DIR}/key" "${_PHONEHOME_DIR}/.ssh/known_hosts" init-premount/cryptmypi-phonehome; do
+                echo "${_FILES}" | grep "${_FILE#/}$" > /dev/null || {
+                    echo_error "ERROR: The initramfs of ${_KERNEL} has no ${_FILE}, phone home"
+                    echo_error "would not work. Exiting ..."
                     exit 1
                 }
             done
@@ -254,4 +265,5 @@ if [ "${_DISK}" != "${_BLKDEV}" ]; then
 fi
 handover_write
 dropbear_show
+phonehome_show
 echo_info "Done: ${_BLKDEV} is ready to boot."

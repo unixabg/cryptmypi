@@ -174,8 +174,9 @@ before `5000-stage2-write`.
    Chromebook M (veyron). The nuke password is done too, with the package of
    Debian, and tested on all three.
 4. Dropbear unlock on the local network over ethernet is done, and tested on
-   all three. Phone home is next, with its own key for each machine: it is on
-   `/boot`, which is not encrypted, so it may only open the tunnel.
+   all three. Phone home is there too, see [phone-home.md](phone-home.md), but not
+   tested on real hardware yet. Each disk has its own key for it: it is on `/boot`,
+   which is not encrypted, so it may only open the tunnel.
 5. ARM Chromebooks: kukui and veyron (armv7l) are done. Of the veyron models,
    only the Edugear Chromebook M was tried. Nyan, snow, and peach have board
    files, but are not booted yet.

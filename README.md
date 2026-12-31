@@ -244,6 +244,13 @@ ssh -i ~/.ssh/unlock -p 2222 -o HostKeyAlias=NAME-unlock -o UserKnownHostsFile=p
 - It asks again after a mistake, as often as needed.
 - The nuke password works here too, and also **does not ask first**.
 
+### Phone home
+
+With the hook `phonehome` the machine calls your own server when it starts, and you
+can type the disk passphrase through it, from anywhere. The network where the
+machine is needs no changes. It has to be connected with a cable. How to set up the
+server and the recipe: [docs/phone-home.md](docs/phone-home.md)
+
 ## Updates
 
 `sudo apt update && sudo apt full-upgrade` updates the programs on every board.
@@ -283,8 +290,8 @@ recipe once you do not need it anymore.
 - `examples/` has the recipes. A recipe names a board and an image, and lists
   the hooks to run in the unpacked image.
 - `hooks/NNNN-recipe-<name>.hook` are the hooks for recipes: `hostname`, `locale`,
-  `user`, `ssh`, `packages`, `encrypt`, `nuke`, and `dropbear`. They run in the
-  order of their numbers.
+  `user`, `ssh`, `packages`, `encrypt`, `nuke`, `dropbear`, and `phonehome`. They
+  run in the order of their numbers.
 - `hooks/to-port/` has the hooks of 4.x which are still to be moved to 5.x.
 
 The plan is in [docs/design-5.x.md](docs/design-5.x.md).

@@ -89,6 +89,11 @@ recipe_show(){
     elif [ -n "${_UNLOCK_PUBKEY}" ]; then
         recipe_setting_error "_UNLOCK_PUBKEY is set, but the recipe does not use the hook 'dropbear'."
     fi
+    if recipe_uses "phonehome"; then
+        recipe_check_phonehome
+    elif [ -n "${_PHONEHOME_SERVER}${_PHONEHOME_HOSTKEY}${_PHONEHOME_PORT}" ]; then
+        recipe_setting_error "_PHONEHOME_SERVER, _PHONEHOME_HOSTKEY, or _PHONEHOME_PORT is set, but the recipe does not use the hook 'phonehome'."
+    fi
 }
 
 

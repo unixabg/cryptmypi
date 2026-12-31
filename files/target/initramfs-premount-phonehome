@@ -1,0 +1,31 @@
+#!/bin/sh
+# Calls the jump host until it answers, so that the disk can be unlocked through
+# it. Installed by recipe-phonehome.
+case "$1" in
+    prereqs) echo "dropbear"; exit 0 ;;
+esac
+
+_DIR="/etc/cryptmypi-phonehome"
+[ -s "${_DIR}/key" ] || exit 0
+. "${_DIR}/settings"
+
+phonehome(){
+    # The script of dropbear waits for the network first, and then becomes dropbear
+    until [ "$(readlink -f "/proc/$(cat /run/dropbear.pid)/exe")" = "$(readlink -f /sbin/dropbear)" ]; do
+        sleep 2
+    done
+    ip link set lo up
+    while true; do
+        # It only connects to the server in .ssh/known_hosts in HOME. If the server
+        # has another kind of host key it would ask, so the answer is no: setsid,
+        # because then it cannot ask at the terminal with the passphrase prompt.
+        echo n | HOME="${_DIR}" setsid /usr/bin/dbclient -i "${_DIR}/key" -N -K 30 -o ExitOnForwardFailure=yes \
+            -p "${_SERVERPORT}" -R "${_PORT}:127.0.0.1:${_UNLOCK_PORT}" "tunnel@${_SERVER}" \
+            > /run/cryptmypi-phonehome.log 2>&1
+        sleep 15
+    done
+}
+
+# In the background: the passphrase can be typed at the keyboard right away
+phonehome < /dev/null > /dev/null 2>&1 &
+echo $! > /run/cryptmypi-phonehome.pid
