@@ -1,4 +1,4 @@
-# cryptmypi 5.x (in development)
+# cryptmypi 5.x (beta)
 
 Takes a prebuilt Linux image, changes it with a recipe, and writes it to a disk
 or USB stick which boots straight into the result. Made for giving old
