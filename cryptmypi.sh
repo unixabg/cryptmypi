@@ -254,7 +254,13 @@ fi
 
 
 # Configuration dependent variables
-export _IMAGENAME=$(basename ${_IMAGEURL})
+export _IMAGENAME=$(basename "${_IMAGEURL}")
+# A file of your own is used where it is. With sudo ~ would be the home directory of root
+case "${_IMAGEURL}" in
+    "~/"*) export _IMAGEFILE="${_USER_HOME}/${_IMAGEURL:2}" ;;
+    /*)    export _IMAGEFILE="${_IMAGEURL}" ;;
+    *)     export _IMAGEFILE="${_IMAGEDIR}/${_IMAGENAME}" ;;
+esac
 
 
 ############################

@@ -108,8 +108,8 @@ booted snow and peach with cryptmypi yet.
   seem to work better.
 - For images see the releases of
   [velvet-os](https://github.com/velvet-os/imagebuilder/releases). An image you
-  built yourself works too: put the `.img`, `.img.xz`, or `.img.gz` file in
-  `files/images/`, and set `_IMAGEURL` to any address which ends in its name.
+  built yourself works too: set `_IMAGEURL` to the file, for example
+  `"~/images/nyan.img.xz"`.
 
 ### Raspberry Pi OS
 
