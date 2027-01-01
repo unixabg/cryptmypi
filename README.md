@@ -99,8 +99,8 @@ write it to another disk.
 
 ### Nyan, snow, and peach
 
-They work like veyron. Nyan is tested, encrypted on the internal drive. Nobody has
-booted snow and peach with cryptmypi yet.
+They work like veyron. Nyan is tested with the model `big-fhd-4g`, encrypted on the
+internal drive. Nobody has booted snow and peach with cryptmypi yet.
 
 - **Set `_MODEL`**, the examples list the models.
 - Try an SD card first. Snow, peach, and the nyan blaze do not boot from USB, and
