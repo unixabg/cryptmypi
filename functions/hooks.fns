@@ -89,6 +89,9 @@ recipe_show(){
     elif [ -n "${_UNLOCK_PUBKEY}" ]; then
         recipe_setting_error "_UNLOCK_PUBKEY is set, but the recipe does not use the hook 'dropbear'."
     fi
+    if [[ -n "${_BOOTSIZE}" && ! "${_BOOTSIZE}" =~ ^[1-9][0-9]*[MG]$ ]]; then
+        recipe_setting_error "_BOOTSIZE is \"${_BOOTSIZE}\", but it has to look like 1G or 768M."
+    fi
     if [[ ! "${_HANDOVER_PASSPHRASE}" =~ ^(|yes|no)$ ]]; then
         recipe_setting_error "_HANDOVER_PASSPHRASE is \"${_HANDOVER_PASSPHRASE}\", but it has to be yes or no."
     fi

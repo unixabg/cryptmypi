@@ -85,6 +85,10 @@ A small file for each kind of base image, so that hooks do not have to guess:
 | Root partition | 3, btrfs | 3, ext4 | 4, btrfs |
 | Boots with | grub (uefi) | firmware, cmdline.txt | chromeos kernel partition |
 
+`/boot` is made larger than in the image if the disk has more than 20 GB, or if the
+recipe has a `_BOOTSIZE`: the images are kept small, but every installed kernel needs
+space there.
+
 The values for velvet-os images come from `partition-mapping.txt` in the
 imagebuilder. They could later be added to the published manifest.
 

@@ -33,6 +33,7 @@ if [ -b "${_BLKDEV}" ]; then
         echo_error "ERROR: ${_DISK} is smaller than the image. Exiting ..."
         exit 1
     fi
+    image_boot_size "$(blockdev --getsize64 "${_DISK}")"
     image_check_space "$(blockdev --getsize64 "${_DISK}")"
 elif [[ "${_BLKDEV}" == *.img && -f "${_BUILDDIR}/encrypt" ]]; then
     echo_error "ERROR: An encrypted system can only be written to a disk. All copies of an image"
@@ -44,6 +45,7 @@ elif [[ "${_BLKDEV}" == *.img ]]; then
     truncate -s "${_OUTPUTSIZE:-$(stat -c %s "${_BASEIMG}")}" "${_BUILDDIR}/outputsize"
     _SIZE=$(stat -c %s "${_BUILDDIR}/outputsize")
     rm "${_BUILDDIR}/outputsize"
+    image_boot_size "${_SIZE}"
     image_check_space "${_SIZE}"
     echo_debug "Creating the image file ${_BLKDEV} ..."
     rm -f "${_BLKDEV}"
