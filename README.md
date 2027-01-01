@@ -274,7 +274,8 @@ Make a copy of the recipe for each person, with their own user name and
 password. After the disk is written there is a `handover.txt` next to
 `cryptmypi.conf`: one page with the name, the password, and how to change the
 passwords, turn ssh on or off, and install updates. The disk passphrase is a line to fill in by
-hand, because it is not stored.
+hand, because it is not stored. To have it printed there too, set
+`_HANDOVER_PASSPHRASE="yes"`.
 
 ```
 sudo lp personal/smith/handover.txt

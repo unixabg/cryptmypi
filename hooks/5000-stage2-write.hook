@@ -61,6 +61,8 @@ _BOOTDEV=$(image_partdev "${_DISK}" "${_BOARD_BOOTPART}")
 
 if [ -f "${_BUILDDIR}/encrypt" ]; then
     image_ask_passphrase
+    # Only kept until handover.txt is written, and not in the build directory
+    [ "${_HANDOVER_PASSPHRASE}" != "yes" ] || _HANDOVER_LUKSPASSWD="${_PASSPHRASE}"
 fi
 
 
