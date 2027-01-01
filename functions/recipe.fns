@@ -205,7 +205,9 @@ phonehome_show(){
     (
         . "${_ROOT}${_PHONEHOME_DIR}/settings"
         echo_info "To let this disk phone home, add its key to the server. ADMIN is your user there:"
-        echo "    ssh -p ${_SERVERPORT} ADMIN@${_SERVER} 'sudo tee -a /etc/ssh/tunnel_keys' < ${_CONFDIR}/phonehome_authorized_key"
+        # In two steps: sudo may have to ask for a password, which needs the terminal
+        echo "    scp -P ${_SERVERPORT} ${_CONFDIR}/phonehome_authorized_key ADMIN@${_SERVER}:"
+        echo "    ssh -t -p ${_SERVERPORT} ADMIN@${_SERVER} 'cat phonehome_authorized_key | sudo tee -a /etc/ssh/tunnel_keys'"
         echo_info "Then this unlocks it from anywhere:"
         echo "    ssh -J ADMIN@${_SERVER}:${_SERVERPORT} -i UNLOCK-KEY -p ${_PORT} -o HostKeyAlias=$(cat "${_ROOT}/etc/hostname")-unlock -o UserKnownHostsFile=${_CONFDIR}/unlock_known_hosts root@localhost"
     )
