@@ -146,7 +146,8 @@ With a DNS name you only change the address of the name, and nothing on the mach
   can copy its host key, or change what asks for the passphrase.
 - The machine only talks to the server with the host key in the recipe. If the server
   gets a new one, change `/etc/cryptmypi-phonehome/.ssh/known_hosts` on every machine
-  first, and run `sudo update-initramfs -u -k all`.
+  first, and run `sudo update-initramfs -u -k all`. On ARM Chromebooks leave out
+  `-k all`, there it would do nothing.
 - To see which machines are waiting: `sudo ss -tlnp | grep sshd`
 - To turn it off, delete the line on the server. To remove it from the machine:
 
@@ -155,3 +156,5 @@ With a DNS name you only change the address of the name, and nothing on the mach
   sudo rm /etc/initramfs-tools/scripts/*/cryptmypi-phonehome
   sudo update-initramfs -u -k all
   ```
+
+  On ARM Chromebooks the last one is `sudo update-initramfs -u`.

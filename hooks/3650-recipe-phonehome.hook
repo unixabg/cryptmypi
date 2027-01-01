@@ -25,6 +25,7 @@ chmod 700 "${_PHONEHOMEDIR}"
 echo "${_PHONEHOME_HOST} ${_PHONEHOME_KEYLINE}" > "${_PHONEHOMEDIR}/.ssh/known_hosts"
 cat > "${_PHONEHOMEDIR}/settings" << EOF
 # Written by cryptmypi. After a change run: update-initramfs -u -k all
+# On ARM Chromebooks without -k all, there it would do nothing.
 _SERVER="${_PHONEHOME_HOST}"
 _SERVERPORT="${_PHONEHOME_HOSTPORT}"
 # Port on the server which leads to this machine
