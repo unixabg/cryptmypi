@@ -126,6 +126,9 @@ image_fstab_uuid "${_TARGET}/etc/fstab" /boot "${_BOOTUUID}"
 
 image_chroot_mount "${_TARGET}"
 
+echo_debug "Removing the machine id and the ssh host keys of the image ..."
+image_own_ids "${_TARGET}"
+
 if [ -f "${_BUILDDIR}/encrypt" ]; then
     echo_debug "Updating the initramfs, so that it asks for the passphrase ..."
     # discard: lets the disk know about free space, which can also be seen from

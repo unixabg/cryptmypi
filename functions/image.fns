@@ -190,6 +190,31 @@ image_mkfs(){
 }
 
 
+# No two machines may have the same ids and keys, also not if the image was started
+# before. So remove them, they are created at the first start: image_own_ids <root>
+image_own_ids(){
+    local _UNIT
+    # In a clean image it is empty or "uninitialized". Empty is the safe choice: with
+    # the other one systemd may ask for settings at the first start.
+    ! grep -q "^[0-9a-f]\{32\}$" "$1/etc/machine-id" 2> /dev/null || : > "$1/etc/machine-id"
+    # systemd would take the old machine id from the one of dbus
+    rm -f "$1/var/lib/dbus/machine-id" "$1/var/lib/systemd/random-seed" \
+        "$1/var/lib/NetworkManager/secret_key" "$1"/etc/ssh/ssh_host_*_key "$1"/etc/ssh/ssh_host_*_key.pub
+
+    # velvet-os and Raspberry Pi OS have a service which creates the ssh host keys
+    for _UNIT in regenerate-ssh-host-keys regenerate_ssh_host_keys; do
+        if [ -f "$1/etc/systemd/system/${_UNIT}.service" ] || [ -f "$1/usr/lib/systemd/system/${_UNIT}.service" ]; then
+            chroot "$1" systemctl --quiet enable "${_UNIT}.service"
+            return 0
+        fi
+    done
+    [ -x "$1/usr/bin/ssh-keygen" ] || return 0
+    chroot "$1" ssh-keygen -A > /dev/null
+    [[ "${_BLKDEV}" != *.img ]] \
+        || echo_warn "All copies of this image file will have the same ssh host keys."
+}
+
+
 # Copies the files of a boot partition: <type> <from> <to> [rsync options]
 image_copy_boot(){
     local _TYPE="$1" _FROM="$2" _TO="$3"
