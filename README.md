@@ -42,7 +42,7 @@ computers, set up the same way every time.
 | `chromebook_x86_uefi` | x86 Chromebooks with UEFI firmware | works, tested on a Samsung Chromebook 4 |
 | `chromebook_kukui` | ARM Chromebooks with MediaTek MT8183 | works, tested on an HP Chromebook 11MK G9 EE |
 | `chromebook_veyron` | ARM Chromebooks with Rockchip RK3288 | works, tested on an Edugear Chromebook M, other models not tried yet, see [below](#veyron) |
-| `chromebook_nyan` | ARM Chromebooks with NVIDIA Tegra K1 | untested, see [below](#nyan-snow-and-peach) |
+| `chromebook_nyan` | ARM Chromebooks with NVIDIA Tegra K1 | works, tested by hexdump0815 of velvet-os, see [below](#nyan-snow-and-peach) |
 | `chromebook_snow` | Samsung Chromebook XE303C12 | untested, see [below](#nyan-snow-and-peach) |
 | `chromebook_peach` | Samsung Chromebook 2 (XE503C12, XE503C32) | untested, see [below](#nyan-snow-and-peach) |
 | `raspberry_pi_os` | Raspberry Pi 5 and 4 | works, tested on a Raspberry Pi 5, see [below](#raspberry-pi-os) |
@@ -99,7 +99,8 @@ write it to another disk.
 
 ### Nyan, snow, and peach
 
-They work like veyron, but nobody has booted them with cryptmypi yet.
+They work like veyron. Nyan is tested, encrypted on the internal drive. Nobody has
+booted snow and peach with cryptmypi yet.
 
 - **Set `_MODEL`**, the examples list the models.
 - Try an SD card first. Snow, peach, and the nyan blaze do not boot from USB, and

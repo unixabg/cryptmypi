@@ -141,7 +141,10 @@ before `5000-stage2-write`.
   copied to many machines would give all of them the same master key.
 - **No secrets in the examples or in published images.** The user password is in
   the private copy of the recipe, and the build stops if there is none. The disk
-  passphrase is asked for. Ssh host keys are made at the first start.
+  passphrase is asked for.
+- **Each machine has its own ids and keys.** The machine id and the ssh host keys of
+  the image are removed when it is written, also if the image was started before.
+  New ones are made at the first start, or when writing if the image cannot do it.
 - **Everything else is decided in the recipe, not asked.** Machines are set up for
   their owner, who gets a page which explains how to change things.
 - **Hooks say what they need and what they conflict with.** For example, a
@@ -178,8 +181,8 @@ before `5000-stage2-write`.
    tested on a Raspberry Pi 5. Each disk has its own key for it: it is on `/boot`,
    which is not encrypted, so it may only open the tunnel.
 5. ARM Chromebooks: kukui and veyron (armv7l) are done. Of the veyron models,
-   only the Edugear Chromebook M was tried. Nyan, snow, and peach have board
-   files, but are not booted yet.
+   only the Edugear Chromebook M was tried. Nyan works too, tested by hexdump0815
+   of velvet-os. Snow and peach have board files, but are not booted yet.
 6. Wifi before unlock.
 7. Raspberry Pi with everything 4.x can do. There is a board for Raspberry
    Pi OS, tested on a Raspberry Pi 5 with encryption, dropbear, and the nuke
