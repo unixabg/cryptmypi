@@ -1,8 +1,8 @@
 # Hooks from 4.x which still have to be ported to 5.x
 
 These hooks are not used. They are kept here because they hold most of what
-cryptmypi can do: phone home, wifi before unlocking, and system settings.
-Working versions for the Raspberry Pi are in the `master` branch.
+cryptmypi can do: phone home once the system is running, wifi before unlocking, and
+system settings. Working versions for the Raspberry Pi are in the branch `4.x`.
 
 To port a hook:
 

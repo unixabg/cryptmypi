@@ -11,15 +11,41 @@ if [ -z "${_UUID}" ]; then
 fi
 _HASH="/etc/cryptsetup-nuke-password/password_hash"
 
-# The prompt at the start has its own copy of the nuke password
+# The prompt at the start has its own copy of the nuke password in the initramfs. If
+# that is not updated, the old nuke password would still erase the disk.
+update_failed(){
+    echo ""
+    echo "ERROR: The prompt at the start could not be updated:"
+    echo "  $1"
+    echo "What was set there before is STILL ACTIVE, and may erase this computer."
+    exit 1
+}
+
 update_prompt(){
+    local _FILE _VERSION _STAMP _DONE=0
+    _STAMP=$(mktemp)
+    # Files with the same time as the stamp would not count as newer
+    sleep 1
     if command -v vtbuild > /dev/null; then
         # Chromebooks with a kernel partition only start the newest kernel, and
-        # with "-k all" an older one could be written there
-        update-initramfs -u
-    else
-        update-initramfs -u -k all
+        # an older one could be written there
+        update-initramfs -u || update_failed "update-initramfs stopped with an error."
     fi
+    for _FILE in /boot/initrd.img-*; do
+        _VERSION="${_FILE#/boot/initrd.img-}"
+        case "${_VERSION}" in
+            "*"|*.old|*.bak|*.dpkg-bak|*.new) continue ;;
+        esac
+        if ! command -v vtbuild > /dev/null; then
+            # Not with "-k all": it does nothing, and does not say so, if the kernels
+            # are called Image or zImage, like on ARM Chromebooks
+            update-initramfs -u -k "${_VERSION}" || update_failed "update-initramfs stopped with an error for ${_VERSION}."
+            [ "${_FILE}" -nt "${_STAMP}" ] || update_failed "${_FILE} was not written."
+        fi
+        [ ! "${_FILE}" -nt "${_STAMP}" ] || _DONE=$((_DONE + 1))
+    done
+    rm -f "${_STAMP}"
+    [ "${_DONE}" -gt 0 ] || update_failed "No file /boot/initrd.img-... was written."
 }
 
 case "$1" in

@@ -158,6 +158,62 @@ dropbear_show(){
 }
 
 
+# Where the machine has the key and the settings to call the jump host
+_PHONEHOME_DIR="/etc/cryptmypi-phonehome"
+
+
+# Also sets _PHONEHOME_HOST, _PHONEHOME_HOSTPORT, and _PHONEHOME_KEYLINE
+recipe_check_phonehome(){
+    recipe_uses "dropbear" \
+        || recipe_setting_error "The recipe uses the hook 'phonehome', but not 'dropbear'."
+    [[ "${_PHONEHOME_SERVER}" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$ ]] \
+        || recipe_setting_error "_PHONEHOME_SERVER is \"${_PHONEHOME_SERVER}\", but it has to look like jump.example.org or jump.example.org:2200."
+    _PHONEHOME_HOST="${_PHONEHOME_SERVER%%:*}"
+    _PHONEHOME_HOSTPORT="22"
+    [[ "${_PHONEHOME_SERVER}" != *:* ]] || _PHONEHOME_HOSTPORT="${_PHONEHOME_SERVER#*:}"
+    [[ "${_PHONEHOME_PORT}" =~ ^[1-9][0-9]{3,4}$ ]] && [ "${_PHONEHOME_PORT}" -ge 1024 ] && [ "${_PHONEHOME_PORT}" -le 65535 ] \
+        || recipe_setting_error "_PHONEHOME_PORT is \"${_PHONEHOME_PORT}\", but it has to be a number from 1024 to 65535."
+    [ -n "${_PHONEHOME_HOSTKEY}" ] \
+        || recipe_setting_error "_PHONEHOME_HOSTKEY is empty. The machine could not tell if it is the right server."
+    recipe_read_pubkey _PHONEHOME_HOSTKEY
+    [[ "${_KEYLINE}" == "ssh-ed25519 "* ]] \
+        || recipe_setting_error "_PHONEHOME_HOSTKEY has to be the ssh-ed25519 key of the server."
+    _PHONEHOME_KEYLINE=$(cut -d' ' -f1,2 <<< "${_KEYLINE}")
+}
+
+
+# Creates the key with which a disk calls the jump host. The line for the server only
+# lets it open the one port: phonehome_key <root directory>
+phonehome_key(){
+    local _KEY="${_PHONEHOME_DIR}/key" _PUBLIC _PORT
+    chroot "$1" dropbearkey -t ed25519 -f "${_KEY}" > /dev/null 2>&1
+    _PUBLIC=$(chroot "$1" dropbearkey -y -f "${_KEY}" | grep "^ssh-ed25519 " | cut -d' ' -f1,2)
+    if [ -z "${_PUBLIC}" ]; then
+        echo_error "ERROR: The key to phone home could not be created. Exiting ..."
+        exit 1
+    fi
+    # From the build: cryptmypi.conf may have changed since
+    _PORT=$(. "$1${_PHONEHOME_DIR}/settings"; echo "${_PORT}")
+    echo "restrict,port-forwarding,permitlisten=\"localhost:${_PORT}\" ${_PUBLIC} $(cat "$1/etc/hostname")" \
+        > "${_CONFDIR}/phonehome_authorized_key"
+}
+
+
+phonehome_show(){
+    local _ROOT="${_BUILDDIR}/root"
+    [ -d "${_ROOT}${_PHONEHOME_DIR}" ] || return 0
+    (
+        . "${_ROOT}${_PHONEHOME_DIR}/settings"
+        echo_info "To let this disk phone home, add its key to the server. ADMIN is your user there:"
+        # In two steps: sudo may have to ask for a password, which needs the terminal
+        echo "    scp -P ${_SERVERPORT} ${_CONFDIR}/phonehome_authorized_key ADMIN@${_SERVER}:"
+        echo "    ssh -t -p ${_SERVERPORT} ADMIN@${_SERVER} 'cat phonehome_authorized_key | sudo tee -a /etc/ssh/tunnel_keys'"
+        echo_info "Then this unlocks it from anywhere:"
+        echo "    ssh -J ADMIN@${_SERVER}:${_SERVERPORT} -i UNLOCK-KEY -p ${_PORT} -o HostKeyAlias=$(cat "${_ROOT}/etc/hostname")-unlock -o UserKnownHostsFile=${_CONFDIR}/unlock_known_hosts root@localhost"
+    )
+}
+
+
 # Prepares the image for apt. The initramfs is not created now, but when writing:
 # on Chromebooks with a kernel partition a new initramfs would also be written to
 # the disk of the machine this runs on.
@@ -292,6 +348,19 @@ handover_section(){
 }
 
 
+# The table at the top, with the disk passphrase if _HANDOVER_PASSPHRASE is yes
+handover_facts(){
+    local _LINE
+    while IFS= read -r _LINE; do
+        if [ -n "${_HANDOVER_LUKSPASSWD}" ] && [[ "${_LINE}" == "  Disk passphrase:"* ]]; then
+            printf '  %-18s%s\n' "Disk passphrase:" "${_HANDOVER_LUKSPASSWD}"
+        else
+            printf '%s\n' "${_LINE}"
+        fi
+    done < "${_BUILDDIR}/handover.facts"
+}
+
+
 # Writes handover.txt: 80 columns and only ASCII, any printer can print it
 handover_write(){
     [ -f "${_BUILDDIR}/handover.facts" ] || return 0
@@ -299,7 +368,7 @@ handover_write(){
     ( umask 077; {
         printf '%-60s%s\n\n' "YOUR COMPUTER" "$(date +%Y-%m-%d)"
         printf '  %-18s%s\n' "Computer name:" "$(cat "${_BUILDDIR}/root/etc/hostname")"
-        cat "${_BUILDDIR}/handover.facts"
+        handover_facts
         [ ! -f "${_BUILDDIR}/handover.sections" ] || cat "${_BUILDDIR}/handover.sections"
         echo ""
         echo "UPDATES"
@@ -313,5 +382,6 @@ handover_write(){
         echo "Please change your passwords, then destroy this page."
     } > "${_CONFDIR}/handover.txt" )
     echo_info "The page for the owner is ${_CONFDIR}/handover.txt"
+    [ -z "${_HANDOVER_LUKSPASSWD}" ] || echo_warn "The disk passphrase is on it too, whoever has the page can read the disk."
     echo_warn "It has the password in it. Print it, for example with sudo lp, then delete it."
 }

@@ -199,7 +199,7 @@ _SCRIPT_DIRECTORY="$( cd -P "$( dirname "$SOURCE" )" >/dev/null 2>&1 && pwd )"
 
 # Variables
 export _USER_HOME=$(eval echo ~${SUDO_USER})
-export _VER="5.0-beta3"
+export _VER="5.0-beta4"
 export _BASEDIR="${_SCRIPT_DIRECTORY}"
 export _CURRDIR=$(pwd)
 export _CONFDIR=${_CURRDIR}/${_CONFDIRNAME}
@@ -254,7 +254,13 @@ fi
 
 
 # Configuration dependent variables
-export _IMAGENAME=$(basename ${_IMAGEURL})
+export _IMAGENAME=$(basename "${_IMAGEURL}")
+# A file of your own is used where it is. With sudo ~ would be the home directory of root
+case "${_IMAGEURL}" in
+    "~/"*) export _IMAGEFILE="${_USER_HOME}/${_IMAGEURL:2}" ;;
+    /*)    export _IMAGEFILE="${_IMAGEURL}" ;;
+    *)     export _IMAGEFILE="${_IMAGEDIR}/${_IMAGENAME}" ;;
+esac
 
 
 ############################
@@ -317,6 +323,7 @@ Cryptmypi will overwrite ${_BLKDEV} with:
     - encrypted: $([ -f "${_BUILDDIR}/encrypt" ] && echo yes || echo no)
     - nuke password: $([ -s "${_BUILDDIR}/root${_NUKE_HASH}" ] && echo yes || echo no)
     - unlock over the network: $([ -f "${_BUILDDIR}/root${_DROPBEAR_DIR}/authorized_keys" ] && echo yes || echo no)
+    - phone home: $([ -d "${_BUILDDIR}/root${_PHONEHOME_DIR}" ] && echo yes || echo no)
 
 EOF
 

@@ -26,7 +26,8 @@ rm -f "${_DROPBEARDIR}"/dropbear_*_host_key*
 
 
 cat > "${_DROPBEARDIR}/dropbear.conf" << EOF
-# Written by cryptmypi. After a change run: update-initramfs -u
+# Written by cryptmypi. After a change run: update-initramfs -u -k all
+# On ARM Chromebooks without -k all, there it would do nothing.
 
 # Not port 22: this ssh server has another host key than the one of the running
 # system, and ssh would warn about it. -s: no passwords, -j -k: no forwarding,

@@ -1,0 +1,52 @@
+#!/bin/bash
+set -e
+
+
+# Lets the machine call a server on the internet (jump host) when it starts, so that
+# the disk passphrase can be typed from anywhere. It needs the hook dropbear, which
+# asks for the passphrase. How to set up the server: docs/phone-home.md
+
+
+recipe_check_phonehome
+
+
+echo_debug "Setting up phone home to ${_PHONEHOME_SERVER} ..."
+chroot_execute test -x /usr/bin/dbclient || {
+    echo_error "ERROR: The image has no dbclient, it should come with dropbear. Exiting ..."
+    exit 1
+}
+
+
+# The key is missing here: the write stage creates one for each disk
+_PHONEHOMEDIR="${CHROOTDIR}${_PHONEHOME_DIR}"
+rm -rf "${_PHONEHOMEDIR}"
+mkdir -p "${_PHONEHOMEDIR}/.ssh"
+chmod 700 "${_PHONEHOMEDIR}"
+echo "${_PHONEHOME_HOST} ${_PHONEHOME_KEYLINE}" > "${_PHONEHOMEDIR}/.ssh/known_hosts"
+cat > "${_PHONEHOMEDIR}/settings" << EOF
+# Written by cryptmypi. After a change run: update-initramfs -u -k all
+# On ARM Chromebooks without -k all, there it would do nothing.
+_SERVER="${_PHONEHOME_HOST}"
+_SERVERPORT="${_PHONEHOME_HOSTPORT}"
+# Port on the server which leads to this machine
+_PORT="${_PHONEHOME_PORT}"
+# Port on this machine which asks for the passphrase
+_UNLOCK_PORT="${_UNLOCK_PORT}"
+EOF
+
+
+# For the initramfs, see the comments in the files
+install -D -m 755 "${_BASEDIR}/files/target/initramfs-hook-phonehome" \
+    "${CHROOTDIR}/etc/initramfs-tools/hooks/cryptmypi-phonehome"
+install -D -m 755 "${_BASEDIR}/files/target/initramfs-premount-phonehome" \
+    "${CHROOTDIR}/etc/initramfs-tools/scripts/init-premount/cryptmypi-phonehome"
+install -D -m 755 "${_BASEDIR}/files/target/initramfs-bottom-phonehome" \
+    "${CHROOTDIR}/etc/initramfs-tools/scripts/local-bottom/cryptmypi-phonehome"
+
+
+handover_section "PHONE HOME" <<EOF
+With a network cable connected, this computer calls a server when it starts:
+  ${_PHONEHOME_HOST}
+Somebody with the right ssh key and the disk passphrase can unlock it from
+there. It hangs up once the disk is unlocked.
+EOF

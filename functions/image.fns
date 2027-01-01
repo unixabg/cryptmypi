@@ -47,8 +47,48 @@ image_partdev(){
 }
 
 
+# The start and the size of a partition in the image, in sectors: image_part <number>
+image_part(){
+    sfdisk --dump "${_BUILDDIR}/base.img" \
+        | sed -n "s/^[^ ]*base.img$1 : start= *\([0-9]*\), size= *\([0-9]*\),.*/\1 \2/p"
+}
+
+
+# Decides how much larger /boot gets than in the image, and root starts later. Sets
+# _BOOTGROW, in sectors. The images are kept small, but updates of the kernel need
+# space: image_boot_size <size of the disk in bytes>
+image_boot_size(){
+    local _START _SIZE _ROOTSTART _REST _WANT
+    read -r _START _SIZE <<< "$(image_part "${_BOARD_BOOTPART}")"
+    read -r _ROOTSTART _REST <<< "$(image_part "${_BOARD_ROOTPART}")"
+    _BOOTGROW=0
+    if [ -n "${_BOOTSIZE}" ]; then
+        _WANT=$(($(numfmt --from=iec "${_BOOTSIZE}") / 512))
+        if [ "${_WANT}" -lt "${_SIZE}" ]; then
+            echo_error "ERROR: _BOOTSIZE is \"${_BOOTSIZE}\", but /boot of the image has $((_SIZE / 2048)) MiB. Exiting ..."
+            exit 1
+        fi
+    elif [ "$1" -gt 20000000000 ] && [ "${_SIZE}" -lt 2097152 ]; then
+        # 1 GiB
+        _WANT=2097152
+    else
+        _WANT="${_SIZE}"
+    fi
+    [ "${_WANT}" -gt "${_SIZE}" ] || return 0
+    if [ "$((_START + _SIZE))" != "${_ROOTSTART}" ]; then
+        # Only a problem if somebody asked for it
+        [ -n "${_BOOTSIZE}" ] || return 0
+        echo_error "ERROR: /boot cannot be larger, root does not come right after it. Exiting ..."
+        exit 1
+    fi
+    _BOOTGROW=$((_WANT - _SIZE))
+    echo_debug "The boot partition gets $((_WANT / 2048)) MiB, in the image it has $((_SIZE / 2048)) MiB."
+}
+
+
 # Partitions a disk like the image, with new ids and root as large as possible.
-# _BOARD_LAYOUT can move partitions: image_partition <disk> <base image>
+# _BOOTGROW makes /boot larger, see image_boot_size. _BOARD_LAYOUT can move
+# partitions: image_partition <disk> <base image>
 image_partition(){
     local _ID _TABLE _MOVE _N _START _SIZE _DEV _SYS _OUT _BLOCKED=""
     _ID=$(cat /proc/sys/kernel/random/uuid)
@@ -56,6 +96,11 @@ image_partition(){
     ! sfdisk --dump "$2" | grep -q "^label: dos" || _ID="0x${_ID:0:8}"
     _TABLE=$(sfdisk --dump "$2" | sed -e '/^last-lba:/d' -e "s/^label-id:.*/label-id: ${_ID}/" -e 's/, uuid=[^,]*//' \
         -e "/^[^ ]*base.img${_BOARD_ROOTPART} :/s/size= *[0-9]*, //")
+    if [ "${_BOOTGROW:-0}" -gt 0 ]; then
+        read -r _START _SIZE <<< "$(image_part "${_BOARD_BOOTPART}")"
+        _TABLE=$(sed -e "/^[^ ]*base.img${_BOARD_BOOTPART} :/s/size= *[0-9]*,/size=$((_SIZE + _BOOTGROW)),/" \
+            -e "/^[^ ]*base.img${_BOARD_ROOTPART} :/s/start= *[0-9]*,/start=$((_START + _SIZE + _BOOTGROW)),/" <<< "${_TABLE}")
+    fi
     for _MOVE in ${_BOARD_LAYOUT}; do
         IFS=: read -r _N _START _SIZE <<< "${_MOVE}"
         _TABLE=$(sed "/^[^ ]*base.img${_N} :/s/start= *[0-9]*, size= *[0-9]*,/start=${_START}, size=${_SIZE},/" <<< "${_TABLE}")
@@ -142,7 +187,7 @@ image_note_space(){
 # What the recipe added is counted without compression, nobody knows how well it
 # compresses. So there may be a bit more space than this expects, but not less.
 image_check_space(){
-    local _START _USED _BEFORE _ADDED _NEED _HAVE
+    local _START _REST _USED _BEFORE _ADDED _NEED _HAVE
     # Builds from before this check
     [ -f "${_BUILDDIR}/rootspace" ] || return 0
     read -r _USED _BEFORE < "${_BUILDDIR}/rootspace"
@@ -152,9 +197,8 @@ image_check_space(){
     _NEED=$((_USED + _ADDED + _ADDED / 10))
     [ ! -f "${_BUILDDIR}/encrypt" ] || _NEED=$((_NEED + 16 * 1024 * 1024))
     # Root is the last partition, and 1 MiB is for the second partition table
-    _START=$(sfdisk --dump "${_BUILDDIR}/base.img" \
-        | sed -n "s/^[^ ]*base.img${_BOARD_ROOTPART} : start= *\([0-9]*\),.*/\1/p")
-    _HAVE=$(($1 - _START * 512 - 1024 * 1024))
+    read -r _START _REST <<< "$(image_part "${_BOARD_ROOTPART}")"
+    _HAVE=$(($1 - (_START + _BOOTGROW) * 512 - 1024 * 1024))
     echo_debug "The system needs up to $((_NEED / 1024 / 1024)) MiB, the root partition will have $((_HAVE / 1024 / 1024)) MiB."
     if [ "${_NEED}" -gt "${_HAVE}" ]; then
         echo_error "ERROR: The system may not fit on ${_BLKDEV}, nothing was written."
@@ -187,6 +231,31 @@ image_mkfs(){
             exit 1
             ;;
     esac
+}
+
+
+# No two machines may have the same ids and keys, also not if the image was started
+# before. So remove them, they are created at the first start: image_own_ids <root>
+image_own_ids(){
+    local _UNIT
+    # In a clean image it is empty or "uninitialized". Empty is the safe choice: with
+    # the other one systemd may ask for settings at the first start.
+    ! grep -q "^[0-9a-f]\{32\}$" "$1/etc/machine-id" 2> /dev/null || : > "$1/etc/machine-id"
+    # systemd would take the old machine id from the one of dbus
+    rm -f "$1/var/lib/dbus/machine-id" "$1/var/lib/systemd/random-seed" \
+        "$1/var/lib/NetworkManager/secret_key" "$1"/etc/ssh/ssh_host_*_key "$1"/etc/ssh/ssh_host_*_key.pub
+
+    # velvet-os and Raspberry Pi OS have a service which creates the ssh host keys
+    for _UNIT in regenerate-ssh-host-keys regenerate_ssh_host_keys; do
+        if [ -f "$1/etc/systemd/system/${_UNIT}.service" ] || [ -f "$1/usr/lib/systemd/system/${_UNIT}.service" ]; then
+            chroot "$1" systemctl --quiet enable "${_UNIT}.service"
+            return 0
+        fi
+    done
+    [ -x "$1/usr/bin/ssh-keygen" ] || return 0
+    chroot "$1" ssh-keygen -A > /dev/null
+    [[ "${_BLKDEV}" != *.img ]] \
+        || echo_warn "All copies of this image file will have the same ssh host keys."
 }
 
 

@@ -42,7 +42,7 @@ computers, set up the same way every time.
 | `chromebook_x86_uefi` | x86 Chromebooks with UEFI firmware | works, tested on a Samsung Chromebook 4 |
 | `chromebook_kukui` | ARM Chromebooks with MediaTek MT8183 | works, tested on an HP Chromebook 11MK G9 EE |
 | `chromebook_veyron` | ARM Chromebooks with Rockchip RK3288 | works, tested on an Edugear Chromebook M, other models not tried yet, see [below](#veyron) |
-| `chromebook_nyan` | ARM Chromebooks with NVIDIA Tegra K1 | untested, see [below](#nyan-snow-and-peach) |
+| `chromebook_nyan` | ARM Chromebooks with NVIDIA Tegra K1 | works, tested by hexdump0815 of velvet-os, see [below](#nyan-snow-and-peach) |
 | `chromebook_snow` | Samsung Chromebook XE303C12 | untested, see [below](#nyan-snow-and-peach) |
 | `chromebook_peach` | Samsung Chromebook 2 (XE503C12, XE503C32) | untested, see [below](#nyan-snow-and-peach) |
 | `raspberry_pi_os` | Raspberry Pi 5 and 4 | works, tested on a Raspberry Pi 5, see [below](#raspberry-pi-os) |
@@ -99,7 +99,8 @@ write it to another disk.
 
 ### Nyan, snow, and peach
 
-They work like veyron, but nobody has booted them with cryptmypi yet.
+They work like veyron. Nyan is tested with the model `big-fhd-4g`, encrypted on the
+internal drive. Nobody has booted snow and peach with cryptmypi yet.
 
 - **Set `_MODEL`**, the examples list the models.
 - Try an SD card first. Snow, peach, and the nyan blaze do not boot from USB, and
@@ -107,8 +108,8 @@ They work like veyron, but nobody has booted them with cryptmypi yet.
   seem to work better.
 - For images see the releases of
   [velvet-os](https://github.com/velvet-os/imagebuilder/releases). An image you
-  built yourself works too: put the `.img`, `.img.xz`, or `.img.gz` file in
-  `files/images/`, and set `_IMAGEURL` to any address which ends in its name.
+  built yourself works too: set `_IMAGEURL` to the file, for example
+  `"~/images/nyan.img.xz"`.
 
 ### Raspberry Pi OS
 
@@ -244,6 +245,13 @@ ssh -i ~/.ssh/unlock -p 2222 -o HostKeyAlias=NAME-unlock -o UserKnownHostsFile=p
 - It asks again after a mistake, as often as needed.
 - The nuke password works here too, and also **does not ask first**.
 
+### Phone home
+
+With the hook `phonehome` the machine calls your own server when it starts, and you
+can type the disk passphrase through it, from anywhere. The network where the
+machine is needs no changes. It has to be connected with a cable. How to set up the
+server and the recipe: [docs/phone-home.md](docs/phone-home.md)
+
 ## Updates
 
 `sudo apt update && sudo apt full-upgrade` updates the programs on every board.
@@ -266,7 +274,8 @@ Make a copy of the recipe for each person, with their own user name and
 password. After the disk is written there is a `handover.txt` next to
 `cryptmypi.conf`: one page with the name, the password, and how to change the
 passwords, turn ssh on or off, and install updates. The disk passphrase is a line to fill in by
-hand, because it is not stored.
+hand, because it is not stored. To have it printed there too, set
+`_HANDOVER_PASSPHRASE="yes"`.
 
 ```
 sudo lp personal/smith/handover.txt
@@ -283,8 +292,8 @@ recipe once you do not need it anymore.
 - `examples/` has the recipes. A recipe names a board and an image, and lists
   the hooks to run in the unpacked image.
 - `hooks/NNNN-recipe-<name>.hook` are the hooks for recipes: `hostname`, `locale`,
-  `user`, `ssh`, `packages`, `encrypt`, `nuke`, and `dropbear`. They run in the
-  order of their numbers.
+  `user`, `ssh`, `packages`, `encrypt`, `nuke`, `dropbear`, and `phonehome`. They
+  run in the order of their numbers.
 - `hooks/to-port/` has the hooks of 4.x which are still to be moved to 5.x.
 
 The plan is in [docs/design-5.x.md](docs/design-5.x.md).

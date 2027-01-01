@@ -1,0 +1,9 @@
+#!/bin/sh
+# Adds what is needed to call the jump host before the disk is unlocked.
+# Installed by recipe-phonehome.
+[ "$1" != "prereqs" ] || exit 0
+. /usr/share/initramfs-tools/hook-functions
+
+copy_exec /usr/bin/dbclient
+mkdir -p "${DESTDIR}/etc"
+cp -a /etc/cryptmypi-phonehome "${DESTDIR}/etc/"

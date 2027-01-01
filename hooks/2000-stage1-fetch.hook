@@ -2,9 +2,6 @@
 set -e
 
 
-_IMAGEFILE="${_IMAGEDIR}/${_IMAGENAME}"
-
-
 # Common mistakes in cryptmypi.conf
 if [[ -n "${_IMAGEPARTS}" && ! "${_IMAGEPARTS}" =~ ^[1-9][0-9]?$ ]]; then
     echo_error "ERROR: _IMAGEPARTS is \"${_IMAGEPARTS}\", but it has to be the number of parts."
@@ -21,7 +18,17 @@ if [[ -n "${_IMAGESHA}" && ! "${_IMAGESHA}" =~ ^[0-9a-f]{64}$ ]]; then
 fi
 
 
-if [ -f "${_IMAGEFILE}" ]; then
+if [[ "${_IMAGEURL}" == [/~]* ]]; then
+    if [ -n "${_IMAGEPARTS}" ]; then
+        echo_error "ERROR: _IMAGEPARTS is only for images which are downloaded. Exiting ..."
+        exit 1
+    fi
+    if [ ! -f "${_IMAGEFILE}" ]; then
+        echo_error "ERROR: There is no file ${_IMAGEFILE}, see _IMAGEURL. Exiting ..."
+        exit 1
+    fi
+    echo_debug "Using ${_IMAGEFILE} ..."
+elif [ -f "${_IMAGEFILE}" ]; then
     echo_debug "Image ${_IMAGENAME} already exists!"
 elif [[ "${_IMAGEURL}" == *CHANGEME* ]]; then
     echo_error "ERROR: Set _IMAGEURL and _IMAGESHA in cryptmypi.conf. Exiting ..."
@@ -48,6 +55,10 @@ elif echo "${_IMAGESHA}  ${_IMAGEFILE}" | sha256sum --check --status; then
     echo_debug "Done: Image is valid!"
 else
     echo_error "ERROR: The checksum of ${_IMAGEFILE} is not valid."
-    echo_error "Check _IMAGESHA, or delete the file to download it again. Exiting ..."
+    if [[ "${_IMAGEURL}" == [/~]* ]]; then
+        echo_error "Check _IMAGESHA. Exiting ..."
+    else
+        echo_error "Check _IMAGESHA, or delete the file to download it again. Exiting ..."
+    fi
     exit 1
 fi
